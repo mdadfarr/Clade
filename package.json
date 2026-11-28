@@ -8,7 +8,9 @@
     "build": "tsc",
     "start": "tsc && electron .",
     "test": "rm -rf dist && tsc && node --test \"dist/*.test.js\"",
-    "package": "rm -rf dist && tsc && node scripts/package.mjs"
+    "package": "rm -rf dist && tsc && node scripts/package.mjs",
+    "app:web": "tsc && node scripts/stage-web.mjs",
+    "app:build": "npm run app:web && tauri build"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@electron/packager": "^20.3.0",
+    "@tauri-apps/cli": "^2.12.6",
     "@types/node": "^22.0.0",
     "@xterm/headless": "^6.0.0",
     "electron": "^39.0.0",

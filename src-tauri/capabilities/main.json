@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The app's own page. Nothing else gets a capability: an artifact's view can call no command.",
+  "webviews": ["main"],
+  "permissions": ["core:default", "allow-listen", "allow-ipc", "allow-ipc-call", "allow-gate-report", "allow-gate-cmd"]
+}

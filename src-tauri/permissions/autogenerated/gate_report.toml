@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-gate-report"
+description = "Enables the gate_report command without any pre-configured scope."
+commands.allow = ["gate_report"]
+
+[[permission]]
+identifier = "deny-gate-report"
+description = "Denies the gate_report command without any pre-configured scope."
+commands.deny = ["gate_report"]
