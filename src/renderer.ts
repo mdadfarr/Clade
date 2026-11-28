@@ -303,8 +303,80 @@ function artifactCard(parent: HTMLElement, name: string): void {
 // ---- the empty new-chat screen (one pane, nothing in it yet): the jellyfish video plays behind the chat
 // area; the first message dives past it (diveScene below). One file, white jellyfish on black,
 // colored by the accent and blended onto the theme's background in app.css (#jelly). A 6-second loop played
-// back to back (the <video loop> attribute). Not shown under a picture wallpaper. ----
-const JELLY = 'assets/jellyfish/clade-jellyfish-mono.mp4';
+// back to back (streamJelly, else the <video loop> attribute). Not shown under a picture wallpaper. ----
+const JELLY = 'assets/jellyfish/clade-jellyfish-mono.mp4'; // a fragmented MP4, so it can be streamed
+const JELLY_TYPE = 'video/mp4; codecs="avc1.640032"';
+let jellyStarted = false;
+let jellyRelease: (() => void) | null = null; // the stream's buffers, while it has some
+/** WebKit shows the first frame of a looping <video> about 0.1 s too long each time the loop starts again
+ *  (measured 133 to 150 ms instead of 42). Where a video takes a MediaSource directly (WebKit), the file is
+ *  appended again and again instead, each copy right after the last, so playback never jumps back. Where it
+ *  cannot (or anything fails), the plain loop. */
+function streamJelly(video: HTMLVideoElement): boolean {
+  const w = window as unknown as { ManagedMediaSource?: typeof MediaSource; MediaSource?: typeof MediaSource };
+  const M = w.ManagedMediaSource ?? w.MediaSource;
+  if (!M?.isTypeSupported?.(JELLY_TYPE)) return false;
+  const ms = new M();
+  try {
+    (video as HTMLVideoElement & { disableRemotePlayback: boolean }).disableRemotePlayback = true; // asked for by ManagedMediaSource
+    video.srcObject = ms as unknown as MediaStream;
+  } catch {
+    return false; // this engine takes no MediaSource here
+  }
+  video.loop = false;
+  let feed = 0;
+  // Not on screen: the stream and its copies go (memory), and start again when the empty chat shows.
+  jellyRelease = () => {
+    clearInterval(feed);
+    video.pause();
+    video.srcObject = null;
+    jellyRelease = null;
+    jellyStarted = false;
+  };
+  const plainLoop = () => {
+    clearInterval(feed);
+    jellyRelease = null;
+    video.srcObject = null;
+    video.loop = true;
+    video.src = JELLY;
+    void video.play().catch(() => {});
+  };
+  ms.addEventListener('sourceopen', async () => {
+    try {
+      const sb = ms.addSourceBuffer(JELLY_TYPE);
+      let at = 0; // where the next copy starts
+      // Each copy is read again when it is needed (from the app itself), so none is kept in memory.
+      const append = async () => {
+        const data = await (await fetch(JELLY)).arrayBuffer();
+        return add(data);
+      };
+      const add = (data: ArrayBuffer) => new Promise<void>((ok, bad) => {
+        const done = () => (sb.removeEventListener('error', failed), ok());
+        const failed = () => (sb.removeEventListener('updateend', done), bad(new Error('append failed')));
+        sb.addEventListener('updateend', done, { once: true });
+        sb.addEventListener('error', failed, { once: true });
+        sb.timestampOffset = at;
+        sb.appendBuffer(data);
+      });
+      await append();
+      const loop = sb.buffered.end(sb.buffered.length - 1); // one copy's length (6 s)
+      at = loop;
+      let adding = false;
+      // About two copies at most: the next one goes in when less than 4 s are left; old ones are dropped.
+      feed = window.setInterval(() => {
+        if (sb.updating || video.paused) return;
+        const end = sb.buffered.length ? sb.buffered.end(sb.buffered.length - 1) : 0;
+        if (end - video.currentTime < 4 && !adding) {
+          adding = true;
+          void append().then(() => ((at += loop), (adding = false)), plainLoop);
+        } else if (!adding && sb.buffered.length && sb.buffered.start(0) < video.currentTime - 3) sb.remove(0, video.currentTime - 2);
+      }, 500);
+    } catch {
+      plainLoop();
+    }
+  }, { once: true });
+  return true;
+}
 /** The video is ASCII art: one character cell is this many video pixels (measured from the file). */
 const JELLY_CELL = { w: 6, h: 11 };
 let jellyOff = 0;
@@ -322,17 +394,19 @@ function updateNewChat(): void {
   if (document.body.dataset.bg === 'picture') {
     // a picture wallpaper: no jellyfish at all (app.css hides the layer), and the video stops at once
     video.pause();
+    jellyRelease?.();
     return;
   }
   if (!on && document.body.classList.contains('diving')) return; // the dive moves it away, then stops it
   if (!on) {
     // fade out (app.css), then stop decoding
-    jellyOff = window.setTimeout(() => video.pause(), 450);
+    jellyOff = window.setTimeout(() => (video.pause(), jellyRelease?.()), 450);
     return;
   }
-  if (video.getAttribute('src') !== JELLY) {
+  if (!jellyStarted) {
+    jellyStarted = true;
     box.classList.remove('ready');
-    video.src = JELLY;
+    if (!streamJelly(video)) video.src = JELLY;
   }
   if (video.paused) void video.play().catch(() => {});
 }

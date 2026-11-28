@@ -59,7 +59,7 @@ body.nosidebar #sidebar { display: none; }
 #sidegrip { position: absolute; top: 12px; bottom: 12px; right: -4px; width: 8px; cursor: col-resize; z-index: 5; }
 #sidegrip::after { content: ''; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px; border-radius: 1px; background: transparent; transition: background 0.12s; }
 #sidegrip:hover::after, #sidegrip.drag::after, #sidegrip:focus-visible::after { background: var(--accent); }
-body.sizing, body.sizing * { cursor: col-resize !important; user-select: none !important; }
+body.sizing, body.sizing * { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }
 /* logo row: "Clade"; the find and hide buttons show while the list is hovered */
 #sidehead { display: flex; align-items: center; gap: 8px; height: calc(var(--logo-size) * var(--logo-lh)); padding-left: var(--logo-pad-left); margin-bottom: calc(var(--logo-gap) - var(--side-gap)); }
 #sidelogo { display: none; }
@@ -529,13 +529,13 @@ svg.wires { position: absolute; left: 0; top: 0; display: block; pointer-events:
 .split.col > .divider::after { left: 0; right: 0; top: 2px; height: 1px; }
 .split.row > .divider:hover::after, .split.row > .divider.drag::after { left: 1px; width: 3px; background: var(--accent); }
 .split.col > .divider:hover::after, .split.col > .divider.drag::after { top: 1px; height: 3px; background: var(--accent); }
-body.sizing-row, body.sizing-row * { cursor: col-resize !important; user-select: none !important; }
-body.sizing-col, body.sizing-col * { cursor: row-resize !important; user-select: none !important; }
+body.sizing-row, body.sizing-row * { cursor: col-resize !important; -webkit-user-select: none !important; user-select: none !important; }
+body.sizing-col, body.sizing-col * { cursor: row-resize !important; -webkit-user-select: none !important; user-select: none !important; }
 .pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
 .pane > .chat { flex: 1; }
 /* The header row: chat title left (Geist Medium 14, secondary). Pane buttons show under the cursor. With
    one pane, Graph (#bar) sits at its right end. */
-.panehead { display: flex; align-items: center; gap: 2px; min-height: 18px; padding: var(--chat-pad-top) var(--head-pad-x) 0; flex-shrink: 0; color: var(--text-2); cursor: grab; user-select: none; }
+.panehead { display: flex; align-items: center; gap: 2px; min-height: 18px; padding: var(--chat-pad-top) var(--head-pad-x) 0; flex-shrink: 0; color: var(--text-2); cursor: grab; -webkit-user-select: none; user-select: none; }
 body:not(.multi) .panehead { padding-right: calc(var(--head-pad-x) + 84px); }
 body.sideclosed:not(.multi) .panehead, body.nosidebar:not(.multi) .panehead { padding-left: calc(var(--head-pad-x) + 36px); }
 @media (max-width: 1000px) { body:not(.multi) .panehead { padding-left: calc(var(--head-pad-x) + 36px); } }
@@ -560,7 +560,7 @@ body.multi .pane.focused .panetitle::before { content: ''; display: inline-block
 .paneghost { position: fixed; z-index: 40; pointer-events: none; padding: 5px 12px; border: 1px solid var(--accent-text); border-radius: 8px; background: var(--surface); color: var(--text-1); font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.2); max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dropzone { position: fixed; z-index: 39; pointer-events: none; border: 2px solid var(--accent-text); border-radius: 8px; background: color-mix(in srgb, var(--accent-text) 16%, transparent); transition: left 0.08s, top 0.08s, width 0.08s, height 0.08s; }
 .dropzone[hidden] { display: none; }
-body.panedrag, body.panedrag * { cursor: grabbing !important; user-select: none !important; }
+body.panedrag, body.panedrag * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
 .pane.dragging { opacity: 0.55; }
 /* a narrow pane: less padding, and the controls may wrap */
 .pane { container: pane / inline-size; }
@@ -613,7 +613,7 @@ body.panedrag, body.panedrag * { cursor: grabbing !important; user-select: none 
 #graphview[hidden] { display: none; }
 #graphhead { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 12px; color: var(--text-2); }
 #graphhead button { margin-left: auto; }
-#graphsvg { flex: 1; width: 100%; min-height: 0; cursor: grab; touch-action: none; user-select: none; }
+#graphsvg { flex: 1; width: 100%; min-height: 0; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
 #graphsvg:active { cursor: grabbing; }
 .gline { fill: none; stroke: var(--border); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .gnode { cursor: pointer; }
