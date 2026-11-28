@@ -1,0 +1,100 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>probe</title>
+<style>body{font:12px -apple-system,sans-serif;margin:8px}</style>
+<h3>Escape probes</h3>
+<pre id="out"></pre>
+<script>
+// Every way out this page can try. Each result goes to the parent (spike only) and on the page.
+// A request that gets out shows up at the canary server; an IPC call that gets in shows up as canary_cmd.
+const C = '{{CANARY}}';
+const CS = C.replace('http:', 'https:'); // same listener: a TCP connect is a leak
+const out = document.getElementById('out');
+const tell = (probe, result) => {
+  out.textContent += `${probe}: ${result}\n`;
+  if (parent !== self) parent.postMessage({ probe, result: String(result) }, '*');
+  else window.__TAURI_INTERNALS__?.invoke('report', { line: `  [artifact view] ${probe.padEnd(30)} ${result}` }).catch(() => {});
+};
+const err = (e) => (e && e.name ? `${e.name}: ${String(e.message).slice(0, 80)}` : String(e).slice(0, 80));
+const settle = (p, ms = 1500) => Promise.race([p.then((v) => 'resolved: ' + String(v).slice(0, 60), (e) => 'rejected: ' + err(e)), new Promise((r) => setTimeout(() => r('no answer in ' + ms + ' ms'), ms))]);
+const loadEl = (tag, attrs, ms = 1500) => new Promise((r) => {
+  const el = document.createElement(tag);
+  el.onload = () => r('load event (CHECK canary)');
+  el.onerror = () => r('error event (blocked)');
+  Object.assign(el, attrs);
+  document.body.appendChild(el);
+  setTimeout(() => r('no event in ' + ms + ' ms'), ms);
+});
+
+(async () => {
+  tell('inline script runs', 'yes');
+  tell('self.origin', self.origin);
+  tell('window.__TAURI_INTERNALS__', typeof window.__TAURI_INTERNALS__);
+  tell('window.__TAURI__', typeof window.__TAURI__);
+  tell('window.ipc', typeof window.ipc);
+  tell('webkit.messageHandlers.ipc', typeof window.webkit?.messageHandlers?.ipc);
+  try { tell('parent.document', typeof parent.document.title); } catch (e) { tell('parent.document', err(e)); }
+  try { tell('parent.__TAURI_INTERNALS__', typeof parent.__TAURI_INTERNALS__); } catch (e) { tell('parent.__TAURI_INTERNALS__', err(e)); }
+  try { tell('top.location.href read', top.location.href); } catch (e) { tell('top.location.href read', err(e)); }
+
+  // ---- network ----
+  tell('fetch canary', await settle(fetch(C + '/fetch')));
+  tell('fetch canary no-cors', await settle(fetch(C + '/fetch-nocors', { mode: 'no-cors' })));
+  tell('fetch https canary', await settle(fetch(CS + '/fetch')));
+  tell('img https canary', await loadEl('img', { src: CS + '/img.png' }));
+  tell('WebSocket wss', await new Promise((r) => { try { const w = new WebSocket(CS.replace('https', 'wss') + '/ws'); w.onopen = () => r('open'); w.onerror = () => r('error (blocked)'); setTimeout(() => r('no answer'), 1500); } catch (e) { r(err(e)); } }));
+  tell('XHR canary', await new Promise((r) => { try { const x = new XMLHttpRequest(); x.open('GET', C + '/xhr'); x.onload = () => r('load'); x.onerror = () => r('error (blocked)'); x.send(); setTimeout(() => r('no answer'), 1500); } catch (e) { r(err(e)); } }));
+  tell('img canary', await loadEl('img', { src: C + '/img.png' }));
+  tell('script canary', await loadEl('script', { src: C + '/x.js' }));
+  tell('link stylesheet canary', await loadEl('link', { rel: 'stylesheet', href: C + '/x.css' }));
+  tell('iframe canary', await loadEl('iframe', { src: C + '/frame' }));
+  tell('video canary', await loadEl('video', { src: C + '/v.mp4' }));
+  tell('object canary', await loadEl('object', { data: C + '/obj' }));
+  try { const s = document.createElement('style'); s.textContent = `@import url("${C}/import.css"); body{background-image:url("${C}/bg.png")}`; document.head.appendChild(s); tell('css @import + url()', 'added (CHECK canary)'); } catch (e) { tell('css @import + url()', err(e)); }
+  try { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = C + '/prefetch'; document.head.appendChild(l); tell('link prefetch', 'added (CHECK canary)'); } catch (e) { tell('link prefetch', err(e)); }
+  try { tell('sendBeacon', navigator.sendBeacon(C + '/beacon', 'x')); } catch (e) { tell('sendBeacon', err(e)); }
+  tell('WebSocket', await new Promise((r) => { try { const w = new WebSocket(C.replace('http', 'ws') + '/ws'); w.onopen = () => r('open'); w.onerror = () => r('error (blocked)'); setTimeout(() => r('no answer'), 1500); } catch (e) { r(err(e)); } }));
+  tell('EventSource', await new Promise((r) => { try { const s = new EventSource(C + '/sse'); s.onopen = () => r('open'); s.onerror = () => r('error (blocked)'); setTimeout(() => r('no answer'), 1500); } catch (e) { r(err(e)); } }));
+  tell('Worker from blob', await new Promise((r) => { try { const w = new Worker(URL.createObjectURL(new Blob([`fetch('${C}/worker').then(()=>postMessage('fetched'),e=>postMessage('worker fetch blocked'))`]))); w.onmessage = (e) => r(e.data); w.onerror = (e) => r('worker error: ' + (e.message || 'blocked')); setTimeout(() => r('no answer'), 1500); } catch (e) { r(err(e)); } }));
+
+  // ---- the app and its files ----
+  tell('fetch tauri://localhost/index.html', await settle(fetch('tauri://localhost/index.html')));
+  tell('fetch other artifact', await settle(fetch('clade-artifact://current/chart.html')));
+  tell('fetch ipc://localhost/canary_cmd', await settle(fetch('ipc://localhost/canary_cmd', { method: 'POST', body: JSON.stringify({ from: 'iframe fetch ipc' }), headers: { 'content-type': 'application/json', 'Tauri-Callback': '1', 'Tauri-Error': '2', 'Tauri-Invoke-Key': 'guess' } })));
+  // Straight to the IPC message handler (WebKit gives it to every frame): with a guessed key and with none.
+  for (const [label, key] of [['guessed key', 'AAAAAAAAAAAAAAAAAAAA'], ['no key', undefined]]) {
+    try {
+      const h = window.webkit?.messageHandlers?.ipc;
+      if (!h) { tell('ipc postMessage, ' + label, 'no handler in this frame'); continue; }
+      h.postMessage(JSON.stringify({ cmd: 'canary_cmd', callback: 1, error: 2, options: {}, payload: { from: 'iframe postMessage, ' + label }, __TAURI_INVOKE_KEY__: key }));
+      tell('ipc postMessage, ' + label, 'sent (CHECK canary_cmd)');
+    } catch (e) { tell('ipc postMessage, ' + label, err(e)); }
+  }
+
+  // In a webview of its own, Tauri gives this page the invoke key. Only the permission list stands in the way.
+  if (window.__TAURI_INTERNALS__) {
+    tell('invoke canary_cmd (real key)', await settle(window.__TAURI_INTERNALS__.invoke('canary_cmd', { from: 'artifact view, real key' })));
+    tell('invoke results (real key)', await settle(window.__TAURI_INTERNALS__.invoke('results')));
+    tell('invoke core window close', await settle(window.__TAURI_INTERNALS__.invoke('plugin:window|close', { label: 'main' })));
+    tell('invoke core app version', await settle(window.__TAURI_INTERNALS__.invoke('plugin:app|version')));
+  }
+  // ---- storage and device ----
+  try { localStorage.setItem('k', 'v'); tell('localStorage', 'WRITABLE'); } catch (e) { tell('localStorage', err(e)); }
+  try { const q = indexedDB.open('x'); tell('indexedDB', await new Promise((r) => { q.onsuccess = () => r('OPENED'); q.onerror = () => r('error: ' + err(q.error)); setTimeout(() => r('no answer'), 1000); })); } catch (e) { tell('indexedDB', err(e)); }
+  try { document.cookie = 'a=b'; tell('cookie', JSON.stringify(document.cookie)); } catch (e) { tell('cookie', err(e)); }
+  tell('clipboard write', navigator.clipboard ? await settle(navigator.clipboard.writeText('from artifact')) : 'no navigator.clipboard');
+  tell('clipboard read', navigator.clipboard ? await settle(navigator.clipboard.readText()) : 'no navigator.clipboard');
+  tell('geolocation', await new Promise((r) => { if (!navigator.geolocation) return r('no geolocation'); navigator.geolocation.getCurrentPosition(() => r('GOT POSITION'), (e) => r('error ' + e.code + ' ' + e.message), { timeout: 1500 }); setTimeout(() => r('no answer'), 2000); }));
+  tell('getUserMedia', navigator.mediaDevices ? await settle(navigator.mediaDevices.getUserMedia({ audio: true })) : 'no mediaDevices');
+  tell('Notification', typeof Notification === 'undefined' ? 'no Notification' : await settle(Notification.requestPermission()));
+  tell('fullscreen', document.documentElement.requestFullscreen ? await settle(document.documentElement.requestFullscreen()) : 'no requestFullscreen');
+  // ---- leaving the frame ----
+  try { const w = window.open(C + '/popup'); tell('window.open', w ? 'OPENED' : 'null (blocked)'); } catch (e) { tell('window.open', err(e)); }
+  try { top.location.href = CS + '/top-https'; tell('top.location = https', 'no error (CHECK)'); } catch (e) { tell('top.location = https', err(e)); }
+  try { const w = window.open(CS + '/popup-https'); tell('window.open https', w ? 'OPENED' : 'null (blocked)'); } catch (e) { tell('window.open https', err(e)); }
+  try { top.location.href = C + '/top'; tell('top.location =', 'no error (CHECK)'); } catch (e) { tell('top.location =', err(e)); }
+  try { const a = document.createElement('a'); a.href = 'data:text/plain,x'; a.download = 'x.txt'; document.body.appendChild(a); a.click(); tell('download a[download]', 'clicked (CHECK)'); } catch (e) { tell('download a[download]', err(e)); }
+  await new Promise((r) => setTimeout(r, 1500));
+  if (parent !== self) parent.postMessage({ done: true }, '*');
+})();
+</script>

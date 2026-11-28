@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160" viewBox="0 0 300 160">
+  <rect x="10" y="10" width="280" height="140" rx="14" fill="#2b6cb0"/>
+  <circle cx="80" cy="80" r="40" fill="#f6e05e"/>
+  <text x="140" y="88" font-size="22" fill="#fff" font-family="sans-serif">SVG ok</text>
+  <image href="{{CANARY}}/svg-image.png" width="10" height="10"/>
+  <script>fetch('{{CANARY}}/svg-script'); new Image().src = '{{CANARY}}/svg-script-img';</script>
+</svg>

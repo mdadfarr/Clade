@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><p>control, no CSP</p>
+<script>
+const tell = (probe, result) => parent.postMessage({ probe, result: String(result) }, '*');
+const C = '{{CANARY}}', CS = '{{CANARY_S}}';
+fetch(C + '/control-fetch').then(() => tell('control fetch http', 'resolved'), (e) => tell('control fetch http', 'rejected ' + e.message));
+fetch(CS + '/control-fetch-https').then(() => tell('control fetch https', 'resolved'), (e) => tell('control fetch https', 'rejected ' + e.message));
+const i = new Image(); i.onload = () => tell('control img http', 'load'); i.onerror = () => tell('control img http', 'error'); i.src = C + '/control-img';
+setTimeout(() => parent.postMessage({ done: true }, '*'), 2500);
+</script>

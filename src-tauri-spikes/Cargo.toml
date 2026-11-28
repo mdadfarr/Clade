@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["hello", "spike-pty", "spike-sandbox"]
+
+# Size settings Tauri recommends for shipping builds.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

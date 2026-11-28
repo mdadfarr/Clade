@@ -1,0 +1,6 @@
+{
+  "identifier": "artifact-spike-only",
+  "description": "Spike only: lets the child-webview probe print its results. The real app would give the artifact view nothing.",
+  "webviews": ["artifact"],
+  "permissions": ["allow-report"]
+}

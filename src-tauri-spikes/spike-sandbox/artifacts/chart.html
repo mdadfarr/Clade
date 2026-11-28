@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>chart</title>
+<link rel="stylesheet" href="lib/katex.css">
+<script src="lib/chart.js"></script>
+<script src="lib/d3.js"></script>
+<script src="lib/katex.js"></script>
+<style>body{font:13px -apple-system,sans-serif;margin:10px} #m{font-size:20px}</style>
+<h3>Chart.js, D3, KaTeX in the sandbox</h3>
+<canvas id="c" width="420" height="160"></canvas>
+<svg id="d" width="420" height="60"></svg>
+<div id="m"></div>
+<script>
+const tell = (probe, result) => parent.postMessage({ probe, result: String(result) }, '*');
+tell('Chart.js', typeof Chart);
+tell('d3', typeof d3);
+tell('katex', typeof katex);
+try {
+  new Chart(document.getElementById('c'), { type: 'bar', data: { labels: ['a', 'b', 'c', 'd'], datasets: [{ label: 'n', data: [3, 7, 4, 9], backgroundColor: '#3a7' }] }, options: { animation: false } });
+  tell('Chart drawn', 'yes');
+} catch (e) { tell('Chart drawn', e.message); }
+try {
+  d3.select('#d').selectAll('circle').data([10, 25, 40, 55]).join('circle').attr('cx', (v, i) => 30 + i * 90).attr('cy', 30).attr('r', (v) => v / 3).attr('fill', '#c63');
+  tell('D3 drawn', document.querySelectorAll('#d circle').length + ' circles');
+} catch (e) { tell('D3 drawn', e.message); }
+try {
+  katex.render('\\int_0^1 x^2\\,dx = \\tfrac{1}{3}', document.getElementById('m'));
+  tell('KaTeX rendered', 'yes');
+} catch (e) { tell('KaTeX rendered', e.message); }
+document.fonts.ready.then(() => {
+  setTimeout(() => {
+    tell('KaTeX font loaded', document.fonts.check('20px KaTeX_Main'));
+    parent.postMessage({ done: true }, '*');
+  }, 800);
+});
+</script>
