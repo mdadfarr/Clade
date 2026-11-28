@@ -203,6 +203,8 @@ impl Host {
     fn open_window(self: &Arc<Self>, app: &AppHandle, v: &Value) {
         let n = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
         let me = self.clone();
+        // `tauri dev` serves the page from a local dev server instead of the app's own scheme.
+        let dev_origin = if tauri::is_dev() { app.config().build.dev_url.as_ref().map(|u| u.origin()) } else { None };
         let mut b = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
             .title(v["title"].as_str().unwrap_or("Clade"))
             .inner_size(n("width", 1240.0), n("height", 800.0))
@@ -210,7 +212,13 @@ impl Host {
             // HTML drag and drop stays with the page (chats are dragged onto panes).
             .disable_drag_drop_handler()
             // The page is the app's own; it never navigates anywhere else.
-            .on_navigation(|u| u.scheme() == "tauri" && u.host_str() == Some("localhost"))
+            .on_navigation(move |u| {
+                let ok = (u.scheme() == "tauri" && u.host_str() == Some("localhost")) || dev_origin.as_ref() == Some(&u.origin());
+                if !ok {
+                    eprintln!("page navigation blocked: {u}");
+                }
+                ok
+            })
             .on_page_load(move |_w, p| {
                 let ev = match p.event() {
                     tauri::webview::PageLoadEvent::Started => "start",

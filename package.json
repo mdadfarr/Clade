@@ -10,6 +10,7 @@
     "test": "rm -rf dist && tsc && node --test \"dist/*.test.js\"",
     "package": "rm -rf dist && tsc && node scripts/package.mjs",
     "app:web": "tsc && node scripts/stage-web.mjs",
+    "app:dev": "node scripts/app-dev.mjs",
     "app:build": "npm run app:web && tauri build"
   },
   "dependencies": {
