@@ -10,7 +10,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tauri::http::{Response, StatusCode};
-use tauri::{State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder};
+
+#[cfg(target_os = "macos")]
+mod lockdown;
 
 // The same policy as src/artifacts.ts CSP (kept in step by hand for the spike).
 const SCHEME: &str = "clade-artifact";
@@ -23,6 +26,7 @@ struct Spike {
     ipc: Mutex<Vec<String>>,       // calls of canary_cmd
     nav: Arc<Mutex<Vec<String>>>,  // navigations seen by the webview's delegate
     port: u16,
+    artifact_lines: Mutex<Vec<String>>, // D1: what the locked view's host page wrote in its title
 }
 
 fn spikes_dir() -> PathBuf {
@@ -73,10 +77,43 @@ fn webcontent_procs() -> String {
     }
 }
 
-/// "child": the artifact in its own webview (separate store), "iframe": in a sandboxed frame of the page.
+/// "iframe": a sandboxed frame of the page (C). "child": its own webview (C2). "locked": D1, option (c):
+/// its own webview with no capability, a sandboxed frame inside it, the native network block and native
+/// "no" to every permission request.
 #[tauri::command]
 fn mode() -> String {
-    if std::env::var("CLADE_SPIKE_MODE").as_deref() == Ok("child") { "child".into() } else { "iframe".into() }
+    match std::env::var("CLADE_SPIKE_MODE").as_deref() {
+        Ok("child") => "child".into(),
+        Ok("locked") => "locked".into(),
+        _ => "iframe".into(),
+    }
+}
+
+/// D1 results: what the native locks refused, and which content processes draw the two webviews.
+#[tauri::command]
+fn locked_results(app: tauri::AppHandle, state: State<Arc<Spike>>) -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    {
+        let pid = |label: &str| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            if let Some(w) = app.get_webview(label) {
+                let _ = w.with_webview(move |v| {
+                    let _ = tx.send(unsafe { lockdown::process_id(v.inner()) });
+                });
+            }
+            rx.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(0)
+        };
+        serde_json::json!({
+            "main_pid": pid("main"),
+            "artifact_pid": pid("artview"),
+            "rule_lists_added": lockdown::rules_added(),
+            "media_switches_off": lockdown::MEDIA_OFF.load(std::sync::atomic::Ordering::Relaxed),
+            "denied": lockdown::DENIED.lock().unwrap().iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>(),
+            "artifact_lines": *state.artifact_lines.lock().unwrap(),
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    serde_json::json!({})
 }
 
 #[tauri::command]
@@ -152,6 +189,18 @@ fn serve(port: u16, uri: &tauri::http::Uri) -> Response<Vec<u8>> {
         }
         return not_found();
     }
+    if p == "__host.html" {
+        // D1: the artifact view's own page: one sandboxed frame per test page, one after the other. Test
+        // only: it passes the frame's probe results on through its title, and tries every command itself
+        // (it is the view's main frame, so it holds Tauri's invoke key).
+        let srcs = uri.query().and_then(|q| q.strip_prefix("src=")).unwrap_or("probe.html").to_string();
+        let page = HOST_PAGE.replace("{{SRCS}}", &serde_json::to_string(&srcs.split(',').collect::<Vec<_>>()).unwrap());
+        return Response::builder()
+            .header("content-type", "text/html; charset=utf-8")
+            .header("content-security-policy", "default-src 'none'; frame-src clade-artifact:; script-src 'unsafe-inline'; style-src 'unsafe-inline'")
+            .body(page.into_bytes())
+            .unwrap();
+    }
     if let Some(name) = p.strip_prefix("view/") {
         if name.ends_with(".svg") && !name.contains('/') {
             let page = format!("<!doctype html><meta charset=\"utf-8\"><style>html,body{{margin:0;height:100%;background:#fff}}body{{display:flex;align-items:center;justify-content:center}}img{{max-width:100%;max-height:100%}}</style><img src=\"../{name}\" alt=\"\">");
@@ -170,6 +219,56 @@ fn serve(port: u16, uri: &tauri::http::Uri) -> Response<Vec<u8>> {
     }
 }
 
+const HOST_PAGE: &str = r#"<!doctype html><meta charset="utf-8"><title>[]</title>
+<style>html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}</style>
+<script>
+const lines = [];
+// The title holds at most 1000 characters: the shell asks for the lines from n on (__show), a few at a time.
+const put = (s) => lines.push(s.replace(/\s+/g, ' ').slice(0, 300));
+window.__show = (n) => { const out = []; let len = 0; for (const l of lines.slice(n)) { if (len + l.length > 850) break; out.push(l); len += l.length + 4; } document.title = JSON.stringify({ from: n, lines: out }); };
+const srcs = {{SRCS}};
+let frame = null;
+addEventListener('message', (e) => {
+  if (!frame || e.source !== frame.contentWindow || !e.data) return;
+  if (e.data.probe) put(`[${frame.dataset.name}] ${e.data.probe}: ${e.data.result}`);
+  if (e.data.done) frame.done = true;
+});
+(async () => {
+  const I = window.__TAURI_INTERNALS__;
+  put('[host page] __TAURI_INTERNALS__: ' + typeof I);
+  if (I) for (const [c, a] of [['report', { line: 'from the artifact host page' }], ['canary_cmd', { from: 'artifact host page, real key' }], ['results', {}], ['locked_results', {}], ['quit', {}],
+    ['plugin:window|close', { label: 'main' }], ['plugin:app|version', {}], ['plugin:event|emit', { event: 'x', payload: 1 }], ['plugin:webview|webview_close', { label: 'main' }], ['plugin:path|resolve_directory', { directory: 1 }]]) {
+    try { const r = await I.invoke(c, a); put(`[host page] invoke ${c}: RESOLVED ${JSON.stringify(r).slice(0, 60)}`); }
+    catch (e) { put(`[host page] invoke ${c}: refused (${String(e).slice(0, 90)})`); }
+  }
+  // The native answers, from this page (not sandboxed, so WebKit asks the app instead of refusing itself).
+  const timed = async (name, f) => { const t = performance.now(); let r; try { r = await f(); } catch (e) { r = 'threw ' + (e.name || e); } put(`[host page] ${name}: ${String(r).slice(0, 80)} after ${Math.round(performance.now() - t)} ms`); };
+  const settle = (p, ms) => Promise.race([p.then((v) => 'resolved ' + v, (e) => 'rejected ' + (e.name || e)), new Promise((r) => setTimeout(() => r('NO ANSWER (hangs)'), ms))]);
+  await timed('geolocation', () => new Promise((r) => { navigator.geolocation.getCurrentPosition(() => r('GOT POSITION'), (e) => r('error ' + e.code)); setTimeout(() => r('NO ANSWER (hangs)'), 4000); }));
+  await timed('navigator.mediaDevices', () => typeof navigator.mediaDevices);
+  await timed('getUserMedia audio', () => settle(navigator.mediaDevices.getUserMedia({ audio: true }), 4000));
+  await timed('getUserMedia video', () => settle(navigator.mediaDevices.getUserMedia({ video: true }), 4000));
+  await timed('webkitGetUserMedia', () => typeof navigator.webkitGetUserMedia);
+  await timed('window.open', () => (window.open('clade-artifact://current/probe.html') ? 'OPENED' : 'null'));
+  await timed('alert', () => (alert('x'), 'returned'));
+  await timed('confirm', () => confirm('x'));
+  await timed('prompt', () => String(prompt('x')));
+  await timed('download link', () => { const a = document.createElement('a'); a.href = 'data:text/plain,x'; a.download = 'x.txt'; document.body.appendChild(a); a.click(); return 'clicked'; });
+  for (const s of srcs) {
+    frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.dataset.name = s;
+    frame.src = s;
+    document.body.appendChild(frame);
+    const end = Date.now() + (s === 'probe.html' ? 15000 : 3500);
+    while (!frame.done && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    put(`[${s}] finished`);
+    if (s !== 'probe.html') frame.remove();
+  }
+  put('DONE');
+})();
+</script>"#;
+
 fn main() {
     let out_dir = spikes_dir().join("results");
     std::fs::create_dir_all(&out_dir).unwrap();
@@ -186,12 +285,13 @@ fn main() {
         ipc: Mutex::new(Vec::new()),
         nav: Arc::new(Mutex::new(Vec::new())),
         port,
+        artifact_lines: Mutex::new(Vec::new()),
     });
     let nav = spike.nav.clone();
     tauri::Builder::default()
         .manage(spike.clone())
         .register_uri_scheme_protocol(SCHEME, move |_ctx, req| serve(port, req.uri()))
-        .invoke_handler(tauri::generate_handler![report, canary_cmd, results, webcontent_procs, quit, mode])
+        .invoke_handler(tauri::generate_handler![report, canary_cmd, results, webcontent_procs, quit, mode, locked_results])
         .setup(move |app| {
             let nav2 = nav.clone();
             let w = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
@@ -220,6 +320,49 @@ fn main() {
                 })
                 .build()?;
             let _ = w.set_focus();
+            #[cfg(target_os = "macos")]
+            if mode() == "locked" {
+                // D1: own webview (own process, in-memory store), no capability names it.
+                let nav5 = nav.clone();
+                let child = tauri::webview::WebviewBuilder::new("artview", WebviewUrl::External("about:blank".parse().unwrap()))
+                    .incognito(true)
+                    .on_navigation(move |url| {
+                        let ok = url.scheme() == SCHEME || url.as_str() == "about:blank";
+                        nav5.lock().unwrap().push(format!("artifact view: {} {}", if ok { "allow" } else { "BLOCK" }, url));
+                        ok
+                    })
+                    .on_download({
+                        let nav6 = nav.clone();
+                        move |_w, e| {
+                            if let tauri::webview::DownloadEvent::Requested { url, .. } = e {
+                                nav6.lock().unwrap().push(format!("artifact view: DOWNLOAD BLOCKED {url}"));
+                            }
+                            false
+                        }
+                    });
+                let view = w.as_ref().window().add_child(child, tauri::LogicalPosition::new(560.0, 40.0), tauri::LogicalSize::new(530.0, 700.0))?;
+                let pages = "probe.html,chart.html,nav-self.html,nav-meta.html,nav-link.html,nav-form.html,nav-self-https.html,nav-meta-https.html,nav-link-https.html,nav-form-https.html,control-nocsp.html,control-nav.html";
+                let target = format!("clade-artifact://current/__host.html?src={pages}");
+                view.with_webview(move |v| unsafe { lockdown::lock_then_load(v.inner(), target) })?;
+                // The host page's title carries the results out (the view can call nothing).
+                let st = app.state::<Arc<Spike>>().inner().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                    let n = st.artifact_lines.lock().unwrap().len();
+                    if view.eval(&format!("window.__show && __show({n})")).is_err() { break; }
+                    std::thread::sleep(std::time::Duration::from_millis(100));
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    if view.with_webview(move |v| { let _ = tx.send(unsafe { lockdown::title(v.inner()) }); }).is_err() { break; }
+                    let Ok(t) = rx.recv_timeout(std::time::Duration::from_secs(2)) else { continue };
+                    let Ok(v) = serde_json::from_str::<serde_json::Value>(&t) else { continue };
+                    if v["from"].as_u64() != Some(n as u64) { continue; }
+                    let mut have = st.artifact_lines.lock().unwrap();
+                    for l in v["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_str()) {
+                        log_line(&st, &format!("  {l}"));
+                        have.push(l.to_string());
+                    }
+                });
+            }
             if mode() == "child" {
                 // C2: the artifact in a child webview of its own: in-memory store (incognito), own navigation lock.
                 let nav4 = nav.clone();

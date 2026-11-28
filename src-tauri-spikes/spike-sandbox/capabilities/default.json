@@ -1,5 +1,5 @@
 {
   "identifier": "default",
   "webviews": ["main"],
-  "permissions": ["core:default", "allow-report", "allow-canary-cmd", "allow-results", "allow-webcontent-procs", "allow-quit", "allow-mode"]
+  "permissions": ["core:default", "allow-report", "allow-canary-cmd", "allow-results", "allow-webcontent-procs", "allow-quit", "allow-mode", "allow-locked-results"]
 }

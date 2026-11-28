@@ -44,6 +44,28 @@ async function run() {
   report(`main: canary_cmd from the app's own page -> ${await invoke('canary_cmd', { from: 'main (control)' })}`);
   report(`main: WebContent processes before frames: ${await invoke('webcontent_procs')}`);
 
+  if ((await invoke('mode')) === 'locked') {
+    status('D1: the artifact in its own locked webview (right half)');
+    report('D1 locked view: own webview, no capability, sandboxed frame inside, native network block, native "no" to permissions:');
+    const end = performance.now() + 120000;
+    let lr = await invoke('locked_results');
+    while (!lr.artifact_lines.includes('DONE') && performance.now() < end) {
+      await sleep(500);
+      lr = await invoke('locked_results');
+    }
+    await sleep(1500);
+    lr = await invoke('locked_results');
+    const r = await invoke('results');
+    const ctrl = r.ipc.filter((x) => x !== 'main (control)');
+    report(`RESULT content processes: page ${lr.main_pid}, artifact view ${lr.artifact_pid} (${lr.main_pid && lr.artifact_pid && lr.main_pid !== lr.artifact_pid ? 'separate' : 'SAME or unknown'})`);
+    report(`RESULT rule lists added to the artifact view: ${lr.rule_lists_added}; media switches off: ${lr.media_switches_off}`);
+    report(`RESULT refused natively: ${lr.denied.join(', ') || 'nothing asked'}`);
+    report(`RESULT canary server: ${r.hits.length} request(s) got out${r.hits.length ? ': ' + r.hits.join(' | ') : ''}`);
+    report(`RESULT canary_cmd from the artifact view: ${ctrl.length ? 'YES ' + ctrl.join(', ') : 'never'}`);
+    report(`RESULT navigations: ${r.nav.join(' | ')}`);
+    report('DONE');
+    return invoke('quit');
+  }
   if ((await invoke('mode')) === 'child') {
     status('C2: probe.html in a child webview (right half)');
     report('C2: probe.html in its own child webview, incognito:');

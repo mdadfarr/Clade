@@ -2,7 +2,7 @@
 // capability names. Without this, Tauri lets every local page call every app command.
 fn main() {
     tauri_build::try_build(
-        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["report", "canary_cmd", "results", "webcontent_procs", "quit", "mode"])),
+        tauri_build::Attributes::new().app_manifest(tauri_build::AppManifest::new().commands(&["report", "canary_cmd", "results", "webcontent_procs", "quit", "mode", "locked_results"])),
     )
     .expect("tauri build");
 }
