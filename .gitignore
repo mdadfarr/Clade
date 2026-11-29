@@ -4,3 +4,17 @@ dist
 .scratch
 docs/polish-plan*.md
 out
+
+# Secrets and keys
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+*.log
+
+# Editors
+.vscode/
+.idea/

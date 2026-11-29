@@ -1,6 +1,27 @@
 {
   "name": "clade",
   "version": "0.0.1",
+  "description": "A desktop chat window for Claude Code: runs the real claude in a hidden terminal and draws the conversation from the session file.",
+  "keywords": [
+    "claude",
+    "claude-code",
+    "desktop",
+    "chat",
+    "tauri",
+    "macos"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mdadfarr/Clade.git"
+  },
+  "homepage": "https://github.com/mdadfarr/Clade#readme",
+  "bugs": {
+    "url": "https://github.com/mdadfarr/Clade/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "private": true,
   "main": "dist/main.js",
   "scripts": {

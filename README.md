@@ -5,25 +5,42 @@ terminal and draws the conversation from the session file. No API, no login of
 its own, no network access: the app only reads and writes local files and types
 what you type.
 
+## Install
+
+To install a built release (`Clade_<version>_aarch64.dmg`), follow
+[INSTALL.md](INSTALL.md). It covers the first open of an unsigned app.
+
+You need a Mac with Apple silicon and Claude Code, installed and signed in
+(`claude` works in Terminal).
+
+## Build from source
+
+Also needs Node.js 22 or later and Rust (`rustup`).
+
 ```
 npm install
-npm start -- /path/to/project     # or pick a folder in the dialog
 npm test
+npm run app:dev       # build the page and run the Tauri shell in development
+npm run app:build     # build Clade.app and the .dmg in src-tauri/target/release/bundle/
+```
+
+`npm run app:dev` keeps its settings in `.scratch/dev-data`, so it can run next
+to an installed Clade. It starts from a copy of the installed Clade's settings.
+
+The app opens the folder you picked last. Clade › Change Folder… (`Cmd+O`)
+picks another one and restarts the app on it. If the saved folder is gone, the
+folder dialog shows.
+
+### Older Electron shell
+
+```
+npm start -- /path/to/project     # or pick a folder in the dialog
 npm run package                   # builds out/Clade.app; drag it into /Applications
 ```
 
-The app opens the folder you picked last. Clade › Change Folder… (`Cmd+O`)
-picks another one and restarts the app on it. A folder given after `npm start --`
-wins and becomes the saved one. If the saved folder is gone, the dialog shows.
-
+A folder given after `npm start --` wins and becomes the saved one.
 `out/Clade.app` is a copy: run `npm run package` again to get changes to `src/`
 into it. It is signed ad hoc, so it runs on the Mac that built it (not notarized).
-
-A drawing Claude made in the reply (Haiku, "Draw the free-body diagram"), light, and dark with the usage bars open:
-
-| Light | Dark |
-|---|---|
-| ![Drawing, light](docs/screenshots/drawing-light.png) | ![Drawing and usage, dark](docs/screenshots/usage-dark.png) |
 
 ## What it does
 
@@ -117,7 +134,11 @@ Session files (`~/.claude/projects/...`) are only read; a branch is a new file.
 | `src/artifacts.ts`, `artifact-host.ts` | artifact rules (pure) and the sandboxed panel |
 | `src/claude-md.ts` | the CLAUDE.md section |
 | `help.md` | the in-app help page |
-| `docs/` | findings from tests, the polish plans, screenshots |
+| `docs/` | findings from tests and the move plans |
 
 Debug switches: `CLADE_WINDOW=900x640` (start size), `CLADE_ARTIFACT_LOG=1`
 (print blocked artifact requests), `CLADE_WHEEL_LOG=1` (print wheel events).
+
+## License
+
+[MIT](LICENSE)

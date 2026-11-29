@@ -140,8 +140,4 @@ Check both visually. If a blend mode misbehaves in this Electron version, use `c
 
 ## 4. Screens
 
-| File | What it shows |
-|---|---|
-| `screens/01-ivory-chat.png` | Ivory theme, open chat. The design to match. |
-
-There is no screenshot of the dark theme. Build it from the same layout with the dark tokens, then compare against a real Claude app dark-mode screenshot if the user provides one.
+The design screenshots were removed from the repository. Build the light and dark themes from the layout and tokens above, then compare against a screenshot if the user provides one.

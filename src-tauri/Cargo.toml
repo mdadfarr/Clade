@@ -2,6 +2,11 @@
 name = "clade"
 version = "0.0.1"
 edition = "2021"
+description = "A desktop chat window for Claude Code (Tauri shell)"
+license = "MIT"
+repository = "https://github.com/mdadfarr/Clade"
+keywords = ["claude", "claude-code", "desktop", "chat", "tauri"]
+categories = ["gui", "development-tools"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

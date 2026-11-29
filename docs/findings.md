@@ -631,7 +631,8 @@ After, second wording (adds: the title section and a section that only introduce
 - README: themes and accents, halftone styles, foldable map tree, sidebar
   menu, new source files; four screenshots in `docs/screenshots/` (Paper
   with Cyan and Sand with Red, light and dark), taken with "Show account
-  name" off so no email is in the repository.
+  name" off so no email is in the repository. (All screenshots were removed
+  from the repository on 2026-11-29.)
 - Seen in the Sand with Red shots: the accent ("prefix") and {bad}
   ("NameError") read as the same red, as expected; left as is by decision.
 
