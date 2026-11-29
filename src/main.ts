@@ -12,7 +12,7 @@ import { registerArtifactScheme, startArtifacts } from './artifact-host';
 import { ACCENT_NAMES, ACCENTS, applyLook, BASE, DEFAULT_LOOK, isAccentName, matchLook } from './themes';
 import { applySettings, CLADE_FLAGS, DEFAULT_SETTINGS, Effort, clearBoxKeys, effortInText, MAX_MODE_PRESSES, modelInBanner, Mode, modeInText, MODES, parseSettings, Settings, startFlags, stopScreen, validModel, zoomStep } from './settings';
 import { addSkill, listSkills, mergeSkillSwitch } from './skills';
-import { Account, NO_NETWORK_PROFILE, parseAuthStatus, UNKNOWN } from './account';
+import { Account, MISSING, NO_NETWORK_PROFILE, parseAuthStatus, UNKNOWN } from './account';
 import { execFile } from 'child_process';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { pastedName } = require('./composer') as { pastedName(mime: string, when: Date, n: number): string | null };
@@ -23,7 +23,7 @@ import { Branch, firstWords, parseBranches, UUID } from './branches';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { Action, answerBody, answeredCalls, CardView, HOOK_MARK, HookInput, makeCard, mergeHook, parseHookInput } from './cards';
 import { pickStartFolder, readSavedFolder, saveFolder } from './folder-store';
-import { loginShellPath, mergePaths } from './shell-path';
+import { findOnPath, loginShellPath, mergePaths } from './shell-path';
 
 // Opened from the Dock or Spotlight, the app gets macOS's short PATH and would not find `claude`.
 if (app.isPackaged) process.env.PATH = mergePaths(loginShellPath(), process.env.PATH);
@@ -119,10 +119,20 @@ const APP_VERSION: string = (() => {
 let account: Account = UNKNOWN;
 let accountAt = 0;
 let accountRunning = false;
+// What a new user sees when Claude Code is not there or not signed in (a chat would otherwise wait forever).
+const CLAUDE_NOT_FOUND = 'Claude Code was not found. Install it, check that `claude` works in Terminal, then quit and reopen Clade.';
+const CLAUDE_SIGNED_OUT = 'Claude Code is not signed in. Finish its setup and login in this terminal (or run `claude` in Terminal), then send your message. Cmd+J hides the terminal.';
+const claudeFound = () => findOnPath('claude', process.env.PATH) !== null;
 function refreshAccount(atStart: boolean): void {
   if (accountRunning || (!atStart && Date.now() - accountAt < 60_000)) return void win?.webContents.send('account', account);
-  accountRunning = true;
   accountAt = Date.now();
+  if (!claudeFound()) {
+    account = MISSING;
+    win?.webContents.send('account', account);
+    if (atStart) noteTo(focused(), CLAUDE_NOT_FOUND);
+    return;
+  }
+  accountRunning = true;
   const env = { ...process.env } as Record<string, string>;
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_PID']) delete env[k];
   try {
@@ -131,6 +141,8 @@ function refreshAccount(atStart: boolean): void {
       const code = err ? (typeof (err as NodeJS.ErrnoException & { code?: unknown }).code === 'number' ? ((err as unknown as { code: number }).code) : null) : 0;
       account = parseAuthStatus(String(stdout ?? ''), code);
       win?.webContents.send('account', account); // only state, email and plan
+      // Signed out: Claude Code's own first-run screens wait in the hidden terminal, so show it.
+      if (atStart && account.state === 'out') showTerminal(focused(), CLAUDE_SIGNED_OUT);
     });
   } catch {
     accountRunning = false;
@@ -636,6 +648,10 @@ function runClaude(r: Runner, id: string, args: string[]): void {
   // Drop markers a parent Claude Code would pass on (they turn transcript saving off).
   const env = { ...process.env } as Record<string, string>;
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_CHILD_SESSION', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_SSE_PORT', 'CLAUDE_PID']) delete env[k];
+  if (!claudeFound()) {
+    toPane(r, 'pty-data', `${CLAUDE_NOT_FOUND}\r\n`);
+    return;
+  }
   let p: pty.IPty;
   try {
     p = pty.spawn('claude', args, { name: 'xterm-256color', cols: r.size.cols, rows: r.size.rows, cwd: folder, env });
@@ -1276,7 +1292,12 @@ app.whenReady().then(async () => {
     loadBranches();
     const count = readSession(r.viewId)?.replies.length ?? 0;
     openSession(r, r.viewId);
-    if (!r.term) return;
+    if (!r.term) {
+      // claude did not start (not found): the message goes back in the box, and the note says why.
+      toPane(r, 'prefill', text);
+      if (!claudeFound()) noteTo(r, CLAUDE_NOT_FOUND);
+      return;
+    }
     r.pending = { id: r.viewId, stage: 'waiting', count };
     typeWhenReady(r, r.term, text);
   });

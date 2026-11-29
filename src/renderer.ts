@@ -135,7 +135,7 @@ interface ArtShown extends Art {
   text?: string;
 }
 interface AccountView {
-  state: 'in' | 'out' | 'unknown';
+  state: 'in' | 'out' | 'missing' | 'unknown';
   email: string;
   plan: string;
 }
@@ -1008,7 +1008,7 @@ function createPane(id: string): PaneView {
     const fill = cardBox.querySelector('.timer-fill') as HTMLElement | null;
     if (fill) {
       fill.style.width = `${(1 - t.fraction) * 100}%`;
-      fill.style.backgroundColor = t.level === 'normal' ? 'var(--muted-text)' : 'var(--t-bad)';
+      fill.style.backgroundColor = t.level === 'normal' ? 'var(--t-muted)' : 'var(--t-bad)';
     }
     const queue = cardBox.querySelector('.queue');
     if (queue) queue.textContent = cards.length > 1 ? `${cards.length - 1} more waiting` : '';
@@ -2595,13 +2595,14 @@ let appVersion = '';
 void api.appVersion().then((v) => (appVersion = v));
 function accountText(): string {
   if (account.state === 'out') return 'Not signed in';
+  if (account.state === 'missing') return 'Claude Code not found';
   if (account.state === 'in' && opts.showAccount !== false) return account.email;
   return 'Signed in with Claude Code';
 }
 function renderAccount(): void {
   const text = accountText();
   byId('accttext').textContent = text;
-  byId('acct').title = account.state === 'out' ? 'Run claude in the terminal to sign in' : text;
+  byId('acct').title = account.state === 'out' ? 'Run claude in the terminal to sign in' : account.state === 'missing' ? 'Install Claude Code, check that claude works in Terminal, then reopen Clade' : text;
   byId('accticon').textContent = account.state === 'in' && opts.showAccount !== false ? account.email.charAt(0).toUpperCase() : '';
   if (!byId('acctmenu').hidden) drawAccountMenu();
 }
@@ -2623,6 +2624,7 @@ function drawAccountMenu(): void {
   add(top, 'span', 'accname').textContent = accountText();
   if (account.plan && account.state === 'in') add(top, 'span', 'accplan').textContent = account.plan;
   if (account.state === 'out') add(m, 'div', 'popnote').textContent = 'Run claude in the terminal to sign in.';
+  if (account.state === 'missing') add(m, 'div', 'popnote').textContent = 'Install Claude Code, check that claude works in Terminal, then reopen Clade.';
   const item = (label: string, click: () => void, hint = '', disabled = false) => {
     const b = add(m, 'button', 'accitem') as HTMLButtonElement;
     add(b, 'span').textContent = label;

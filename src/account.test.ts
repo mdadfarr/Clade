@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { accountLine, parseAuthStatus, UNKNOWN } from './account';
+import { accountLine, MISSING, parseAuthStatus, UNKNOWN } from './account';
 
 // The shape Claude Code 2.1.326 prints (values made up).
 const FULL = {
@@ -22,6 +22,12 @@ test('extra and unknown keys are ignored', () => {
 
 test('logged out', () => {
   assert.deepStrictEqual(parseAuthStatus(JSON.stringify({ loggedIn: false }), 0), { state: 'out', email: '', plan: '' });
+  // Claude Code 2.1.332, signed out: the JSON comes with exit code 1.
+  assert.deepStrictEqual(parseAuthStatus(JSON.stringify({ loggedIn: false, authMethod: 'none' }), 1), { state: 'out', email: '', plan: '' });
+});
+
+test('claude not found: its own line', () => {
+  assert.strictEqual(accountLine(MISSING, true), 'Claude Code not found');
 });
 
 test('bad JSON, a non-zero exit, a wrong shape: unknown', () => {

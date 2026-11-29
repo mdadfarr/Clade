@@ -21,8 +21,8 @@ const DRAW_TEXT_ELEMENTS = ['text', 'tspan', 'title', 'desc'];
 /** The colors a drawing may use, by name. Each is one of the app's own colors (a CSS variable), so a
  *  drawing follows light and dark mode and the accent. */
 const DRAW_COLORS: Record<string, string> = {
-  text: '--text', muted: '--muted-text', bg: '--bg', surface: '--surface', raised: '--raised', border: '--border',
-  accent: '--t-accent', good: '--t-good', warn: '--t-warn', bad: '--t-bad',
+  text: '--text-1', muted: '--t-muted', bg: '--bg', surface: '--surface', raised: '--raised', border: '--border',
+  accent: '--accent-text', good: '--t-good', warn: '--t-warn', bad: '--t-bad',
   blue: '--t-blue', green: '--t-green', orange: '--t-orange', purple: '--t-purple', pink: '--t-pink', teal: '--t-teal',
 };
 

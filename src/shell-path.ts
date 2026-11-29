@@ -2,6 +2,7 @@
 // `claude` in ~/.local/bin or Homebrew is not found. This reads PATH from the user's login shell, the
 // one a terminal would have. No Electron here, so it ports as it is.
 import { execFileSync } from 'child_process';
+import { accessSync, constants, statSync } from 'fs';
 
 const MARK = '__CLADE_PATH__';
 
@@ -38,4 +39,21 @@ export function loginShellPath(shell = process.env.SHELL || '/bin/zsh'): string 
   } catch {
     return null;
   }
+}
+
+/** Full path of the first executable file called `name` in a PATH string, or null when there is none. */
+export function findOnPath(name: string, pathVar: string | undefined): string | null {
+  for (const dir of (pathVar ?? '').split(':')) {
+    if (!dir) continue;
+    const file = `${dir.replace(/\/+$/, '')}/${name}`;
+    try {
+      if (statSync(file).isFile()) {
+        accessSync(file, constants.X_OK);
+        return file;
+      }
+    } catch {
+      // not here
+    }
+  }
+  return null;
 }

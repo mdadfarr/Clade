@@ -75,3 +75,17 @@ test('big title: no canvas or dots left; a soft accent glow on hover, none with 
   assert.doesNotMatch(hover, /gradient/);
   assert.match(css, /prefers-reduced-motion: reduce\)\s*\{\s*\.claude h1\.fx[^{]*\{\s*text-shadow:\s*none/);
 });
+
+test('every CSS variable the page uses is defined (a renamed token left drawings and the card time bar without a color)', () => {
+  const root = path.join(__dirname, '..');
+  const read = (f: string) => fs.readFileSync(path.join(root, f), 'utf8');
+  const defined = new Set<string>();
+  for (const f of ['tokens.css', 'app.css']) for (const m of read(f).matchAll(/(--[A-Za-z0-9-]+)\s*:/g)) defined.add(m[1]);
+  // Set from script at run time (renderer.ts, diagrams.ts) or per element in app.css.
+  for (const v of ['--bg-image', '--jump-right', '--draw-w', '--draw-ratio', '--c', '--sway', '--rise']) defined.add(v);
+  const used = new Set<string>();
+  for (const f of ['app.css', 'src/renderer.ts', 'src/md.ts', 'src/diagrams.ts', 'src/draw.ts']) for (const m of read(f).matchAll(/var\((--[A-Za-z0-9-]*[A-Za-z0-9])\b(?!-?\$)/g)) used.add(m[1]);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  for (const v of Object.values(require('./draw').DRAW_COLORS as Record<string, string>)) used.add(v);
+  assert.deepStrictEqual([...used].filter((v) => !defined.has(v)), []);
+});
