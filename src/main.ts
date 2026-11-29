@@ -899,7 +899,7 @@ app.whenReady().then(async () => {
   win = new BrowserWindow({
     width: start ? +start[1] : 1240,
     height: start ? +start[2] : 800,
-    title: `Clade — ${path.basename(folder)}`,
+    title: 'Clade',
     icon: ICON,
     minWidth: 560,
     minHeight: 420,
