@@ -26,3 +26,20 @@ test('only state, email and plan are sent to the page', () => {
   assert.ok(sends.length > 0);
   for (const s of sends) assert.strictEqual(s, 'account'); // the parsed Account, never raw output
 });
+
+test('every claude the app starts has the Artifact tool turned off, as the last flag; no settings file is written for it', () => {
+  const spawns = [...src.matchAll(/pty\.spawn\('claude', (\w+)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(spawns, ['args']); // one place starts claude: runClaude
+  assert.match(src, /args = \[\.\.\.args, \.\.\.startFlags\([^\n]*\), \.\.\.CLADE_FLAGS\];/);
+  const S = require('./settings');
+  assert.deepStrictEqual([...S.CLADE_FLAGS], ['--disallowedTools=Artifact']);
+  assert.doesNotMatch(src, /disallowedTools|permissions\.deny/); // only the flag, never a settings rule
+});
+
+test('an .svg written into artifacts/ is drawn in the chat, never opened in the panel', () => {
+  assert.match(src, /if \(typeOf\(name\) !== 'svg'\) items\.push\(\{ role: 'artifact'/);
+  assert.match(src, /role: 'drawing', text/);
+  const host = fs.readFileSync(path.join(__dirname, '..', 'src', 'artifact-host.ts'), 'utf8');
+  assert.match(host, /!ARTIFACT_NAME\.test\(name\) \|\| typeOf\(name\) === 'svg'\) return;/);
+  assert.match(host, /const fresh = changed\.filter\(\(n\) => typeOf\(n\) !== 'svg' &&/);
+});

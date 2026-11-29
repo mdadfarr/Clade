@@ -290,6 +290,36 @@ function drawPendingSize(partial: string): { width: number; height: number } | n
   return s ? { width: s.width, height: s.height } : null;
 }
 
+// ---- raw SVG: a reply that has the drawing as plain lines, without the ```svg fence ----
+
+/**
+ * A whole drawing written straight into a reply, starting at lines[i]: the line starts with `<svg` (or
+ * `<?xml`), and a later line ends with the `</svg>` that closes it. Only a block that parses as a drawing
+ * counts; anything else (prose that names `<svg>`, a half-written or broken block) gives null and stays
+ * text. SVG inside a code fence never reaches this: the fence is read as code first.
+ */
+function rawDrawingAt(lines: string[], i: number): { src: string; end: number } | null {
+  const first = lines[i]?.trim() ?? '';
+  if (!/^(<svg(\s|>|$)|<\?xml\s)/.test(first)) return null;
+  let depth = 0;
+  let opened = false;
+  let chars = 0;
+  for (let j = i; j < lines.length; j++) {
+    const t = lines[j].trim();
+    if (j > i && t.startsWith('```')) return null;
+    chars += lines[j].length + 1;
+    if (chars > DRAW_MAX_CHARS) return null;
+    const opens = (t.match(/<svg(?=[\s>/]|$)/g) ?? []).length;
+    depth += opens - (t.match(/<\/svg\s*>/g) ?? []).length;
+    opened ||= opens > 0;
+    if (!opened || depth > 0) continue;
+    if (!/<\/svg\s*>$/.test(t)) return null; // more text after the drawing on its last line
+    const src = lines.slice(i, j + 1).join('\n');
+    return parseDrawing(src) ? { src, end: j } : null;
+  }
+  return null; // never closed: still being written, or broken
+}
+
 // ---- live preview: the reply as Claude Code's terminal shows it has the SVG source as plain lines (no
 // fence). Those lines are replaced by a quiet box of the drawing's size. ----
 type DrawPreviewPart = { kind: 'text'; text: string } | { kind: 'draw'; width: number | null; height: number | null; done: boolean };
@@ -346,4 +376,4 @@ function drawSerialize(d: Drawing, palette: Record<string, string>, font: string
 }
 
 if (typeof module !== 'undefined')
-  module.exports = { parseDrawing, drawColor, drawTree, drawPendingSize, drawPreviewParts, drawSerialize, DRAW_COLORS, DRAW_ELEMENTS, DRAW_ATTRS };
+  module.exports = { parseDrawing, drawColor, drawTree, drawPendingSize, drawPreviewParts, drawSerialize, rawDrawingAt, DRAW_COLORS, DRAW_ELEMENTS, DRAW_ATTRS };

@@ -665,6 +665,11 @@ function createPane(id: string): PaneView {
       const names = item.role === 'tool' ? toolNames(item.text) : null;
       if (names) toolLine(parent, names, `${chat.session}:${i}`);
       else if (item.role === 'artifact') artifactCard(parent, item.text);
+      else if (item.role === 'drawing') {
+        // an .svg file Claude wrote into artifacts/: drawn in the reply by the same strict parser, never in the panel
+        const box = add(parent, 'div', 'claude');
+        if (!drawingBlock(box, item.text, look)) codeBlock(box, item.text, 'svg', look);
+      }
       else if (item.role === 'user') userMessage(item.text, chat.replies?.find((r) => r.id === item.uuid));
       else {
         const box = add(parent, 'div', item.role);

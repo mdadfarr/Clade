@@ -99,7 +99,7 @@ export function startArtifacts(win: BrowserWindow, folder: string, log: boolean)
     }
     const wasPrimed = primed;
     primed = true;
-    const fresh = changed.filter((n) => next.some((a) => a.name === n && !a.deleted));
+    const fresh = changed.filter((n) => typeOf(n) !== 'svg' && next.some((a) => a.name === n && !a.deleted));
     if (wasPrimed && fresh.length && !(open && open.version !== null && fresh.includes(open.name))) {
       // Written or changed while the app runs (Claude saved it): show it at once, newest version.
       // An older version the user is looking at stays on screen; its count still updates below.
@@ -186,7 +186,7 @@ export function startArtifacts(win: BrowserWindow, folder: string, log: boolean)
 
   /** Show an artifact (user click, or the open one was saved again). version null = the newest. */
   function show(name: string, version: number | null): void {
-    if (typeof name !== 'string' || !ARTIFACT_NAME.test(name)) return;
+    if (typeof name !== 'string' || !ARTIFACT_NAME.test(name) || typeOf(name) === 'svg') return; // a drawing is drawn in the chat, never here
     scan();
     const info = list.find((a) => a.name === name);
     const nums = numbers(name);

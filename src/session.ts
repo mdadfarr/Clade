@@ -2,7 +2,7 @@
 // at an earlier point to make a branch. Pure functions: no file access here.
 
 export interface ChatItem {
-  role: 'user' | 'claude' | 'tool' | 'notice' | 'artifact';
+  role: 'user' | 'claude' | 'tool' | 'notice' | 'artifact' | 'drawing'; // drawing: an .svg Claude wrote into artifacts/, its text drawn in the chat
   text: string;
   uuid?: string; // uuid of the session line this message came from
   reply?: number; // index into Chat.replies for Claude's side of an exchange

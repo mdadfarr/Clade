@@ -220,7 +220,13 @@ function renderMarkdown(parent: HTMLElement, src: string, o: MdOptions): void {
     const t = line.trim();
     let m: RegExpExecArray | null;
     let table: Table | null;
-    if (t.startsWith('```')) {
+    let raw: { src: string; end: number } | null = null;
+    if (t.startsWith('<') && (raw = rawDrawingAt(lines, i))) {
+      // a whole drawing written without its ```svg fence: drawn the same way (rawDrawingAt has parsed it)
+      block();
+      drawingBlock(parent, raw.src, o);
+      i = raw.end;
+    } else if (t.startsWith('```')) {
       block();
       const lang = t.slice(3).trim();
       const code: string[] = [];

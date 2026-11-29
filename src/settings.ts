@@ -55,6 +55,14 @@ export function applySettings(base: Settings, patch: unknown): Settings {
   return out;
 }
 
+/**
+ * Flags every `claude` the app starts gets, whatever the settings: Claude Code's Artifact tool (it
+ * publishes a page on claude.ai) is turned off for Clade's sessions only, so a drawing lands in the
+ * reply. A flag, not a settings file: the user's own Claude Code setup is not touched. Written with `=`
+ * and kept last on the line, because the option takes a list and would swallow words after it.
+ */
+export const CLADE_FLAGS = ['--disallowedTools=Artifact'] as const;
+
 /** Flags added when the app starts `claude`. Nothing is added for a setting left on "default". */
 export function startFlags(s: Pick<Settings, 'model' | 'effort' | 'mode'>): string[] {
   const flags: string[] = [];

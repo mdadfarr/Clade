@@ -7,10 +7,10 @@ import * as pty from 'node-pty';
 import { DEFAULT_DESIGN, Design, designOverrides, PICTURE_NAME, readDesign, resolveTheme, Theme } from './design';
 import { CLAUDE_MD, MD_END, MD_OLD_MARKER, MD_START } from './claude-md';
 import { buildChats } from './chats';
-import { artifactName, mergeAllow } from './artifacts';
+import { artifactName, mergeAllow, typeOf } from './artifacts';
 import { registerArtifactScheme, startArtifacts } from './artifact-host';
 import { ACCENT_NAMES, ACCENTS, applyLook, BASE, DEFAULT_LOOK, isAccentName, matchLook } from './themes';
-import { applySettings, DEFAULT_SETTINGS, Effort, clearBoxKeys, effortInText, MAX_MODE_PRESSES, modelInBanner, Mode, modeInText, MODES, parseSettings, Settings, startFlags, stopScreen, validModel, zoomStep } from './settings';
+import { applySettings, CLADE_FLAGS, DEFAULT_SETTINGS, Effort, clearBoxKeys, effortInText, MAX_MODE_PRESSES, modelInBanner, Mode, modeInText, MODES, parseSettings, Settings, startFlags, stopScreen, validModel, zoomStep } from './settings';
 import { addSkill, listSkills, mergeSkillSwitch } from './skills';
 import { Account, NO_NETWORK_PROFILE, parseAuthStatus, UNKNOWN } from './account';
 import { execFile } from 'child_process';
@@ -216,6 +216,17 @@ const statKey = (f: string) => {
     return '';
   }
 };
+/** The text of artifacts/<name>.svg for drawing in the chat (name already checked by artifactName). null:
+ *  missing, not a plain file, or bigger than a drawing may be. The page parses it; nothing here trusts it. */
+function readDrawingFile(name: string): string | null {
+  try {
+    const file = path.join(folder, 'artifacts', name);
+    const st = fs.lstatSync(file);
+    return st.isFile() && st.size <= 60_000 ? fs.readFileSync(file, 'utf8') : null;
+  } catch {
+    return null;
+  }
+}
 
 // Parsed session files, cached by mtime and size.
 const parsed = new Map<string, { key: string; chat: Chat }>();
@@ -311,7 +322,8 @@ function pollRunner(r: Runner): void {
       shown = { ...parseSession(parentText, branch.forkUuid), working: false };
       empty = true;
     }
-    // A reply that wrote a file into artifacts/ gets a card for it (once per reply and artifact).
+    // A reply that wrote a file into artifacts/ gets a card for it (once per reply and artifact). An .svg
+    // there is a drawing: its text goes into the chat and is drawn in the reply, not in the panel.
     const items: ChatItem[] = [];
     const carded = new Set<string>();
     for (const { paths, ...item } of shown?.items ?? []) {
@@ -320,7 +332,11 @@ function pollRunner(r: Runner): void {
         const name = artifactName(p, folder);
         if (!name || carded.has(`${item.reply}:${name}`)) continue;
         carded.add(`${item.reply}:${name}`);
-        items.push({ role: 'artifact', text: name, reply: item.reply });
+        if (typeOf(name) !== 'svg') items.push({ role: 'artifact', text: name, reply: item.reply });
+        else {
+          const text = readDrawingFile(name);
+          items.push(text === null ? { role: 'notice', text: `Drawing artifacts/${name} could not be read.`, reply: item.reply } : { role: 'drawing', text, reply: item.reply });
+        }
       }
     }
     if (empty && !r.pending) items.push({ role: 'tool', text: 'Empty branch: messages up to the fork point. Send a message to start it.' });
@@ -608,7 +624,7 @@ function stopRunner(r: Runner): void {
 // Retry, a send in a chat that was only shown, a new model).
 function runClaude(r: Runner, id: string, args: string[]): void {
   // What the user picked in the message box (model, thinking, mode) goes to claude as its own flags.
-  args = [...args, ...startFlags({ model: settings.model, effort: settings.effort, mode: r.carryMode || settings.mode })];
+  args = [...args, ...startFlags({ model: settings.model, effort: settings.effort, mode: r.carryMode || settings.mode }), ...CLADE_FLAGS];
   r.carryMode = '';
   stopRunner(r);
   sendModes(r);

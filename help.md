@@ -44,7 +44,7 @@ The colors follow light or dark mode and the accent you pick in Settings.
 
 ### Drawings
 
-Claude can draw right in a reply: a fenced `svg` block is shown as a picture where it is written. It uses the app's colors, so it looks right in light and dark mode. Hover it for **Copy** (the SVG) and **Save** (asks where to save an .svg file).
+Claude can draw right in a reply: a fenced `svg` block is shown as a picture where it is written. It uses the app's colors, so it looks right in light and dark mode. Hover it for **Copy** (the SVG) and **Save** (asks where to save an .svg file). Drawings always stay in the reply, never in the side panel: a whole `<svg>` Claude writes without the fence is drawn too, and SVG inside another code fence (such as `xml`) is shown as code.
 
 ```svg
 <svg viewBox="0 0 300 120">
@@ -124,7 +124,7 @@ In the project folder:
 - `CLAUDE.md`: the app keeps one marked section in it; the rest is yours.
 - `branches.json`: which chat was branched from which reply.
 - `chat-names.json`: names you gave chats in the app (Claude Code's own files are never changed).
-- `artifacts/`: files Claude makes for you to keep; the side panel opens on one as soon as Claude writes it. Saved versions are in `artifacts/.versions`.
+- `artifacts/`: pages and documents Claude makes for you (calculators, small tools); the side panel opens on one as soon as Claude writes it. An `.svg` there is drawn in the chat instead. Saved versions are in `artifacts/.versions`.
 - `attachments/`: pasted images.
 - `.claude/settings.local.json`: the permission-card hook, the artifact rule, and skill switches. Only those entries are added; nothing else in the file is changed.
 

@@ -61,6 +61,12 @@ into it. It is signed ad hoc, so it runs on the Mac that built it (not notarized
   image or outside font), colors are the app's own by name, text uses the
   interface font. While Claude writes, a quiet box of the same size holds the
   place. Copy and Save (a save dialog) on hover. A broken one shows as code.
+  Every drawing stays in the reply: a whole `<svg>` written without its fence
+  is drawn too (SVG inside any other code fence stays code), an `.svg` Claude
+  writes into `artifacts/` is drawn in the chat instead of the panel, and
+  Claude Code's Artifact tool (pages on claude.ai) is turned off for Clade's
+  sessions with `--disallowedTools=Artifact` (your own settings are not
+  changed).
 - **Things Claude can write**: `{accent}text{/}` and ten more named colors,
   `{big}` / `{small}`, one big title (`# {fx=title}Title{/}`, 88 px, a soft
   accent glow under the cursor; old `fx=dither` and `fx=mono` draw the same),
@@ -68,8 +74,9 @@ into it. It is signed ad hoc, so it runs on the Mac that built it (not notarized
   heading), `mem` (memory boxes with pointer arrows), `timeline`, `compare`,
   `flow`. Names come from fixed lists; anything else shows as plain text or
   code.
-- **Artifacts**: for things to keep, Claude writes one self-contained file to
-  `artifacts/`; the side panel opens on it as soon as it is written or
+- **Artifacts**: for interactive things (a calculator, a chart with
+  controls, a small tool) or a long document, Claude writes one self-contained
+  `.html` or `.md` file to `artifacts/`; the side panel opens on it as soon as it is written or
   changed, and a card in the chat reopens it. The page runs in a sandbox with
   no network; Chart.js, D3 and KaTeX are bundled. Every save is kept as a
   version.

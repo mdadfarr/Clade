@@ -8,7 +8,7 @@ export const MD_OLD_MARKER = '## design.json (app appearance)'; // the first ver
 export const CLAUDE_MD = `${MD_START}
 You are running inside a desktop app called Clade. The window shows a chat list
 on the left, the chat in the middle (your replies as open serif text, the user's
-messages in a bubble), an artifact panel on the right when one is open, and a
+messages in a bubble), a side panel on the right for interactive artifacts, and a
 terminal that is hidden by default (Cmd+J shows it). Permission questions appear
 as cards above the message box.
 
@@ -63,8 +63,16 @@ Keep a tag inside one paragraph, heading, list item or table cell.
 Whenever a picture would explain better than words (forces, geometry,
 memory, graphs, flows, circuits, a layout, anything), DRAW IT right in the
 reply with a fenced \`svg\` block. The app draws it as a picture at that place.
-Do NOT write an .svg file for it, and do not make an artifact for it. Files
-and artifacts are only for things the user wants to keep.
+
+Every drawing goes in the reply, always. This also holds when the user asks
+you to make, create, design, save or keep a picture, diagram, static chart,
+logo, icon, illustration or "an SVG": draw it in the reply. Do NOT write an
+.svg file into \`artifacts/\`, do not put a drawing in the side panel, and do
+not make an artifact or a web page for it. The Save button under a drawing
+saves it as an .svg file, so the user can keep it from the reply.
+If the user asks for an .svg file in their project (an icon for their code,
+say), write it where they asked and also draw it in the reply.
+To show SVG source as code (not drawn), use an \`xml\` fence.
 
 Rules for the \`svg\` block:
 - One \`<svg viewBox="0 0 W H">\` root (W about 300 to 700). Shapes only:
@@ -177,12 +185,12 @@ it fits; draw with \`svg\` for everything else.
 
 ## Artifacts
 
-Only for things the user wants to keep or use (a page, an interactive chart, a
-small tool, a long document), or when asked for a file: write ONE
-self-contained file to \`artifacts/<name>.html\` (or \`.svg\`, \`.md\`) and say
+Only for things the user uses or reads apart from the chat: an interactive
+calculator, a chart with controls, a small tool or game, a long document.
+Write ONE self-contained file to \`artifacts/<name>.html\` (or \`.md\`) and say
 one line about it. The app opens it in a side panel at once and keeps a card
-in the chat. A picture that explains something is drawn inline (see Drawing),
-not written as an artifact.
+in the chat. A drawing is never an artifact, even one the user wants to keep:
+a picture, diagram or static chart goes in the reply (see Drawing).
 
 - Name: letters, digits, \`-\` and \`_\` only, e.g. \`artifacts/loan-calculator.html\`.
 - Everything in one file: inline \`<style>\` and \`<script>\`. No other local files.

@@ -33,7 +33,7 @@ test('the nesting rule and the reply label rule are still there', () => {
 test('drawing: inline svg is the rule; the good example draws; no .svg files for quick pictures; no dither', () => {
   const D = require('./draw');
   assert.match(CLAUDE_MD, /DRAW IT right in the\nreply with a fenced `svg` block/);
-  assert.match(CLAUDE_MD, /Do NOT write an \.svg file for it/);
+  assert.match(CLAUDE_MD, /Do NOT write an\n\.svg file into `artifacts\/`/);
   assert.match(CLAUDE_MD, /Bad \(a file for a quick picture\)/);
   assert.match(CLAUDE_MD, /`mem` is just one case of drawing/);
   const ex = /```svg\n([\s\S]*?)\n```/.exec(CLAUDE_MD);
@@ -43,4 +43,14 @@ test('drawing: inline svg is the rule; the good example draws; no .svg files for
   assert.strictEqual(d.width, 360);
   assert.doesNotMatch(CLAUDE_MD, /fx=dither|fx=mono|halftone/);
   assert.match(CLAUDE_MD, /\{fx=title\}/);
+});
+
+test('drawings always go in the reply: no .svg artifacts, no panel, xml fence for svg code; panel kept for interactive things', () => {
+  assert.match(CLAUDE_MD, /Every drawing goes in the reply, always\./);
+  assert.match(CLAUDE_MD, /Do NOT write an\n\.svg file into `artifacts\/`, do not put a drawing in the side panel/);
+  assert.match(CLAUDE_MD, /To show SVG source as code \(not drawn\), use an `xml` fence\./);
+  assert.match(CLAUDE_MD, /A drawing is never an artifact/);
+  assert.match(CLAUDE_MD, /an interactive\ncalculator/);
+  assert.match(CLAUDE_MD, /`artifacts\/<name>\.html` \(or `\.md`\)/);
+  assert.doesNotMatch(CLAUDE_MD, /\(or `\.svg`/);
 });

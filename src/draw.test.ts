@@ -120,3 +120,35 @@ test('drawing save: a standalone SVG with the colors written in; no script can c
   const tricky = D.parseDrawing('<svg viewBox="0 0 10 10"><text x="1" y="5">&lt;script&gt;a &amp; b</text></svg>');
   assert.match(D.drawSerialize(tricky, palette, 'x'), /&lt;script&gt;a &amp; b/);
 });
+
+test('raw svg: a whole drawing without its fence is found; prose, broken and half-written ones are not', () => {
+  const at = (text: string, i = 0) => D.rawDrawingAt(text.split('\n'), i);
+  const lines = ['Here is the picture:', '', ...FBD.split('\n'), '', 'Done.'];
+  const r = D.rawDrawingAt(lines, 2);
+  assert.ok(r);
+  assert.strictEqual(r.end, 2 + FBD.split('\n').length - 1);
+  assert.strictEqual(r.src, FBD);
+  assert.ok(D.parseDrawing(r.src));
+  assert.strictEqual(D.rawDrawingAt(lines, 0), null); // not at a drawing's first line
+  assert.ok(at('<svg viewBox="0 0 10 10"><rect width="5" height="5" fill="blue"/></svg>')); // on one line
+  assert.ok(at('<?xml version="1.0"?>\n<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'));
+  assert.ok(at('  <svg viewBox="0 0 10 10">\n    <circle cx="5" cy="5" r="4"/>\n  </svg>')); // indented
+  assert.strictEqual(at('<svg> is the root element of a drawing.'), null); // prose
+  assert.strictEqual(at('<svg viewBox="0 0 10 10"><rect width="5" height="5"/></svg> and some words'), null); // text after it
+  assert.strictEqual(at('<svg viewBox="0 0 10 10">\n<rect width="5" height="5"/>'), null); // still being written
+  assert.strictEqual(at('<svg viewBox="0 0 10 10">\n<rect width="5"\n```\n</svg>'), null); // runs into a fence
+  assert.strictEqual(at('<svg viewBox="0 0 10 10"><rect width="5" height="5"></svg>'), null); // broken
+  assert.strictEqual(at('<svgx viewBox="0 0 10 10"></svgx>'), null);
+  // a nested svg (dropped by the parser) does not end the block early
+  const nested = '<svg viewBox="0 0 20 20">\n<svg viewBox="0 0 5 5"><rect width="1" height="1"/></svg>\n<circle cx="5" cy="5" r="4"/>\n</svg>';
+  assert.strictEqual(at(nested)?.end, 3);
+});
+
+test('raw svg: a raw drawing is still parsed by the strict parser (no script survives)', () => {
+  const evil = '<svg viewBox="0 0 10 10" onload="alert(1)">\n<script>alert(1)</script>\n<rect width="5" height="5" onclick="x()"/>\n</svg>';
+  const r = D.rawDrawingAt(evil.split('\n'), 0);
+  assert.ok(r);
+  const d = D.parseDrawing(r.src);
+  assert.deepStrictEqual(tags(d.root), ['svg', 'rect']);
+  for (const n of all(d.root)) for (const [k] of n.attrs) assert.doesNotMatch(k, /^on/);
+});
