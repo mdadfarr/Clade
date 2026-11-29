@@ -233,6 +233,7 @@ impl Host {
         match b.build() {
             // Comes to the front when it opens, as before the move (also when started from a terminal).
             Ok(w) => {
+                standard_title_bar(&w);
                 let _ = w.set_focus();
             }
             Err(e) => eprintln!("window: {e}"),
@@ -292,6 +293,31 @@ fn hex_color(s: &str) -> Option<tauri::window::Color> {
     let b = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
     Some(tauri::window::Color(b(0)?, b(2)?, b(4)?, 255))
 }
+
+/// The standard macOS title bar, as in Electron: light or dark with the app's theme, following it live.
+/// Tauri gives every window a full-size content view (a workaround for its devtools), so the title bar
+/// showed the web view under it, painted once in the page's launch colour. Without that flag the title
+/// bar is the system's own. Mac-only (other systems draw their own title bars).
+#[cfg(target_os = "macos")]
+fn standard_title_bar(w: &tauri::WebviewWindow) {
+    const FULL_SIZE_CONTENT_VIEW: usize = 1 << 15; // NSWindowStyleMaskFullSizeContentView
+    let Ok(ns) = w.ns_window() else { return };
+    let ns = ns as usize;
+    let _ = w.run_on_main_thread(move || unsafe {
+        let ns = ns as *mut objc2::runtime::AnyObject;
+        // Same outer size as before (macOS would keep the content size and make the window taller).
+        let frame: objc2_foundation::NSRect = objc2::msg_send![ns, frame];
+        let mask: usize = objc2::msg_send![ns, styleMask];
+        let _: () = objc2::msg_send![ns, setStyleMask: mask & !FULL_SIZE_CONTENT_VIEW];
+        let _: () = objc2::msg_send![ns, setFrame: frame, display: true];
+        // The builder also gave the window the page's launch colour, which an active title bar takes on;
+        // the system colour follows the theme (the page still paints its own).
+        let system: *mut objc2::runtime::AnyObject = objc2::msg_send![objc2::class!(NSColor), windowBackgroundColor];
+        let _: () = objc2::msg_send![ns, setBackgroundColor: system];
+    });
+}
+#[cfg(not(target_os = "macos"))]
+fn standard_title_bar(_w: &tauri::WebviewWindow) {}
 
 /// Whether the system is in dark mode, before any window exists to ask.
 #[cfg(target_os = "macos")] // Mac-only; Windows reads the AppsUseLightTheme registry value (later)
