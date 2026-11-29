@@ -1,14 +1,12 @@
 // Copies the page into src-tauri/web/, which the new shell builds into the app. Only what index.html
-// loads goes in: its scripts and stylesheets, the files those stylesheets name (fonts), and assets/
-// without the unused jellyfish videos. Run after `npm run build` (the page scripts come from dist/).
+// loads goes in: its scripts and stylesheets, the files those stylesheets name (fonts), and assets/.
+// Run after `npm run build` (the page scripts come from dist/).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'src-tauri', 'web');
-// Not used by the page; kept in the repository, left out of the app.
-const LEAVE_OUT = new Set(['assets/jellyfish/clade-jellyfish-clay.mp4', 'assets/jellyfish/clade-jellyfish-sky.mp4']);
 
 fs.rmSync(out, { recursive: true, force: true });
 // The build tool refuses a folder named node_modules in the page, so those files go under lib/.
@@ -44,7 +42,7 @@ const walk = (rel) => {
   for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
     const r = path.posix.join(rel, e.name);
     if (e.isDirectory()) walk(r);
-    else if (e.isFile() && !LEAVE_OUT.has(r) && e.name !== '.DS_Store') copy(r);
+    else if (e.isFile() && e.name !== '.DS_Store') copy(r);
   }
 };
 walk('assets');

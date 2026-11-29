@@ -258,6 +258,16 @@ const PREVIEW_LINES = 40;
 const head = (s: string) => s.split('\n')[0].replace(/\s+/g, ' ').trim().slice(0, 30);
 
 /** A small icon button; `off` is why it is disabled ('' = enabled). `isBusy`: the pane's claude works. */
+/** A text box as tall as its text, up to its max-height; a scroll bar only past that. Measured with scroll
+ *  bars off: WebKit sizes the box in whole pixels while a line is a fraction taller (23 px for 23.25), and
+ *  would show both scroll bars for that fraction. */
+function fitToText(t: HTMLTextAreaElement): void {
+  t.style.overflowY = 'hidden';
+  t.style.height = 'auto';
+  const h = t.scrollHeight;
+  t.style.height = `${h}px`;
+  t.style.overflowY = h > t.clientHeight + 1 ? 'auto' : 'hidden'; // max-height reached
+}
 function iconButton(row: HTMLElement, name: string, tip: string, off: string, onClick: (b: HTMLElement) => void, isBusy: () => boolean = busy): void {
   const b = add(row, 'button', 'act');
   b.setAttribute('aria-label', name);
@@ -302,9 +312,9 @@ function artifactCard(parent: HTMLElement, name: string): void {
 
 // ---- the empty new-chat screen (one pane, nothing in it yet): the jellyfish video plays behind the chat
 // area; the first message dives past it (diveScene below). One file, white jellyfish on black,
-// colored by the accent and blended onto the theme's background in app.css (#jelly). A 6-second loop played
+// colored by the accent and blended onto the theme's background in app.css (#jelly). A 5.8-second loop (140 frames) played
 // back to back (streamJelly, else the <video loop> attribute). Not shown under a picture wallpaper. ----
-const JELLY = 'assets/jellyfish/clade-jellyfish-mono.mp4'; // a fragmented MP4, so it can be streamed
+const JELLY = 'assets/jellyfish/clade-jellyfish.mp4'; // a fragmented MP4, so it can be streamed
 const JELLY_TYPE = 'video/mp4; codecs="avc1.640032"';
 let jellyStarted = false;
 let jellyRelease: (() => void) | null = null; // the stream's buffers, while it has some
@@ -359,7 +369,7 @@ function streamJelly(video: HTMLVideoElement): boolean {
         sb.appendBuffer(data);
       });
       await append();
-      // One copy's length (6 s), from its first frame to the end of its last: each copy starts right where
+      // One copy's length (5.83 s), from its first frame to the end of its last: each copy starts right where
       // the last one ends, so no frame is shown twice at the join (also if the file's frames do not start at 0).
       const loop = sb.buffered.end(sb.buffered.length - 1) - sb.buffered.start(0);
       at = loop;
@@ -375,7 +385,9 @@ function streamJelly(video: HTMLVideoElement): boolean {
           void append().then(() => ((at += loop), (adding = false)), plainLoop);
         } else if (!adding && sb.buffered.length) {
           const playing = Math.floor(video.currentTime / loop) * loop; // where the copy that plays starts
-          if (sb.buffered.start(0) < playing - 0.5) sb.remove(0, playing);
+          // Stops 0.1 s short: a loop like 5.8333... s is not exact, and a cut that reaches that copy's
+          // keyframe would remove the whole copy.
+          if (sb.buffered.start(0) < playing - 0.5) sb.remove(0, playing - 0.1);
         }
       }, 500);
     } catch {
@@ -740,10 +752,7 @@ function createPane(id: string): PaneView {
       const area = add(box, 'textarea', 'editbox') as HTMLTextAreaElement;
       area.value = editing.text;
       area.setAttribute('aria-label', 'Edit your message');
-      const grow = () => {
-        area.style.height = 'auto';
-        area.style.height = `${area.scrollHeight}px`;
-      };
+      const grow = () => fitToText(area);
       const row = add(box, 'div', 'editrow');
       add(row, 'span', 'edithint').textContent = 'Sends in a new branch; this version stays in the graph.';
       const cancel = add(row, 'button', 'editbtn') as HTMLButtonElement;
@@ -1060,8 +1069,7 @@ function createPane(id: string): PaneView {
     sendBtn.setAttribute('aria-label', stop ? 'Stop' : 'Send');
   }
   function growInput(): void {
-    input.style.height = 'auto';
-    input.style.height = `${input.scrollHeight}px`;
+    fitToText(input);
     updateSend();
   }
   function sendInput(): void {

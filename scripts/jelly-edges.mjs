@@ -4,7 +4,7 @@
 //   node scripts/jelly-edges.mjs
 import { spawn, execFileSync } from 'child_process';
 import fs from 'fs';
-const file = 'assets/jellyfish/clade-jellyfish-mono.mp4';
+const file = 'assets/jellyfish/clade-jellyfish.mp4';
 const THRESHOLD = 8; // 0-255: dimmer than this counts as black
 const probe = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'json', file], { encoding: 'utf8' })).streams[0];
 const [num, den] = probe.r_frame_rate.split('/').map(Number);

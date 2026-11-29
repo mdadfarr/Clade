@@ -183,7 +183,7 @@ body:not(.multi) #bar > * { pointer-events: auto; }
 .userwrap:hover .useracts, .useracts:focus-within { opacity: 1; }
 .user.editing { width: min(640px, 100%); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; white-space: normal;
   padding: var(--bubble-pad-y) var(--bubble-pad-x); border-radius: var(--r-bubble); background: var(--user-bubble); color: var(--text-1); }
-.editbox { width: 100%; box-sizing: border-box; resize: none; border: 0; padding: 0; background: none; color: inherit; font: inherit; line-height: 1.5; outline: none; max-height: 40vh; }
+.editbox { width: 100%; box-sizing: border-box; resize: none; overflow: hidden; border: 0; padding: 0; background: none; color: inherit; font: inherit; line-height: 1.5; outline: none; max-height: 40vh; }
 .editrow { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .edithint { flex: 1; font-size: 12px; opacity: 0.7; }
 .editbtn { padding: 5px 12px; border-radius: var(--r-small); border: 1px solid var(--border); background: none; color: var(--text-1); font: var(--meta-size) var(--font-ui); cursor: pointer; }
@@ -397,7 +397,7 @@ svg.wires { position: absolute; left: 0; top: 0; display: block; pointer-events:
 .composer { display: flex; flex-direction: column; gap: var(--input-gap); padding: var(--input-pad-top) var(--input-pad-right) var(--input-pad-bottom) var(--input-pad-left);
   border: 1px solid var(--border); border-radius: var(--r-input); background: var(--input-bg); box-shadow: var(--input-shadow); }
 .composer.dropping { outline: 1.5px dashed var(--accent-text); outline-offset: 3px; }
-.input { display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: none; padding: 0; color: var(--text-1);
+.input { display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: none; padding: 0; color: var(--text-1); overflow: hidden; /* scrolls only past max-height (fitToText) */
   font: var(--w-regular) var(--msg-size)/var(--lh) var(--font-ui); max-height: 12em; }
 .input::placeholder { color: var(--text-3); }
 .quotebox { display: flex; flex-direction: column; gap: 6px; }
