@@ -2,8 +2,10 @@
 // which compiles the shell and opens Clade. The shell starts its own backend helper (dist/node-host.js),
 // so nothing else needs to run. Extra arguments go to `tauri dev`.
 //
-// Chats and settings: a separate folder (.scratch/dev-data) so this can run next to the installed
-// Clade without both writing the same files. CLADE_DATA=<folder> picks another one.
+// Settings: a separate folder (.scratch/dev-data) so this can run next to the installed Clade without
+// both writing the same files. Each start copies the installed Clade's settings (model, thinking level,
+// zoom, ...) and chats folder into it, so the dev build looks the same; changes made in the dev build stay
+// in the copy. CLADE_DATA=<folder> uses that folder as it is, with nothing copied.
 import { spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -21,13 +23,13 @@ if (fs.existsSync(cargoBin) && !(env.PATH ?? '').split(path.delimiter).includes(
 if (!env.CLADE_DATA) {
   env.CLADE_DATA = path.join(root, '.scratch', 'dev-data');
   fs.mkdirSync(env.CLADE_DATA, { recursive: true });
-  // Start in the folder the installed Clade last used, instead of asking for one on the first run.
   const appData = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support')
     : process.platform === 'win32' ? (env.APPDATA ?? path.join(os.homedir(), 'AppData', 'Roaming'))
     : (env.XDG_CONFIG_HOME ?? path.join(os.homedir(), '.config'));
-  const saved = path.join(appData, 'Clade', 'folder.json');
-  const mine = path.join(env.CLADE_DATA, 'folder.json');
-  if (!fs.existsSync(mine) && fs.existsSync(saved)) fs.copyFileSync(saved, mine);
+  for (const name of ['settings.json', 'folder.json']) {
+    const installed = path.join(appData, 'Clade', name);
+    if (fs.existsSync(installed)) fs.copyFileSync(installed, path.join(env.CLADE_DATA, name));
+  }
 }
 
 const run = (cmd, args) => {
