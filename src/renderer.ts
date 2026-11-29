@@ -359,17 +359,24 @@ function streamJelly(video: HTMLVideoElement): boolean {
         sb.appendBuffer(data);
       });
       await append();
-      const loop = sb.buffered.end(sb.buffered.length - 1); // one copy's length (6 s)
+      // One copy's length (6 s), from its first frame to the end of its last: each copy starts right where
+      // the last one ends, so no frame is shown twice at the join (also if the file's frames do not start at 0).
+      const loop = sb.buffered.end(sb.buffered.length - 1) - sb.buffered.start(0);
       at = loop;
       let adding = false;
-      // About two copies at most: the next one goes in when less than 4 s are left; old ones are dropped.
+      // About two copies at most: the next one goes in when less than 4 s are left; old ones are dropped,
+      // whole copies only. A copy has one keyframe, at its start, and removing part of a copy removes every
+      // frame after it up to the next keyframe, so trimming inside the copy that plays would stop the video.
       feed = window.setInterval(() => {
         if (sb.updating || video.paused) return;
         const end = sb.buffered.length ? sb.buffered.end(sb.buffered.length - 1) : 0;
         if (end - video.currentTime < 4 && !adding) {
           adding = true;
           void append().then(() => ((at += loop), (adding = false)), plainLoop);
-        } else if (!adding && sb.buffered.length && sb.buffered.start(0) < video.currentTime - 3) sb.remove(0, video.currentTime - 2);
+        } else if (!adding && sb.buffered.length) {
+          const playing = Math.floor(video.currentTime / loop) * loop; // where the copy that plays starts
+          if (sb.buffered.start(0) < playing - 0.5) sb.remove(0, playing);
+        }
       }, 500);
     } catch {
       plainLoop();
