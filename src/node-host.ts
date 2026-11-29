@@ -56,19 +56,21 @@ function quit(): void {
   process.stdout.write('N' + JSON.stringify({ op: 'quit' }) + '\n', () => process.exit(0));
 }
 
-const nativeTheme = Object.assign(new EventEmitter(), {
-  get shouldUseDarkColors() {
+// A class, not Object.assign: Object.assign would copy the getters' values once and drop the setter.
+class NativeTheme extends EventEmitter {
+  get shouldUseDarkColors(): boolean {
     return source === 'system' ? systemDark : source === 'dark';
-  },
-  get themeSource() {
+  }
+  get themeSource(): 'system' | 'light' | 'dark' {
     return source;
-  },
+  }
   set themeSource(s: 'system' | 'light' | 'dark') {
     if (s === source) return;
     source = s;
     out('N', { op: 'theme', source: s });
-  },
-});
+  }
+}
+const nativeTheme = new NativeTheme();
 
 const wc = Object.assign(new EventEmitter(), {
   send: (ch: string, ...args: unknown[]) => out('E', { ch, args: args.map(enc) }),
