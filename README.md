@@ -1,25 +1,101 @@
-<p align="center">
-  <img src="./assets/readme/hero.svg" width="100%" alt="Clade: a desktop chat window for Claude Code on macOS. A chat drawn as a reply tree with one branch.">
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/readme/chat-dark.png">
-    <img src="./assets/readme/chat-light.png" width="100%" alt="Clade showing a chat: a question about a box on a ramp, and Claude's reply with a free-body diagram drawn in the chat and the three forces written as math.">
-  </picture>
-</p>
+# Clade
 
 Clade is a Mac app that puts a chat window on top of
-[Claude Code](https://code.claude.com/docs/en/overview). It runs your own
-`claude` in a hidden terminal, types what you type, and draws the chat from
-Claude Code's session file. Clade has no AI, account or API of its own: Claude
-Code does the work, with your login.
+[Claude Code](https://code.claude.com/docs/en/overview), with branching
+replies, a reply graph, and a map and outline for long replies.
+
+<p align="center">
+  <img src="./assets/readme/hero.png" width="100%" alt="Clade in dark mode: the chat list on the left, a reply about avoiding double frees in C with a colored map of its sections, and the outline rail on the right listing the reply's headings.">
+</p>
+
+Clade runs your own `claude` in a hidden terminal, types what you send, and
+draws the chat from Claude Code's session file. It has no AI, account or API
+of its own: Claude Code does the work, with your login.
 
 > [!NOTE]
 > Early version (0.0.1). macOS on Apple silicon only. You build the app
 > yourself from this repository; there is no download.
 
-## What you need
+## Features
+
+### Branching and the reply graph
+
+Hover a reply for **Copy**, **Retry** and **Branch**. Branch starts a new
+version of the chat that ends at that reply. Where a reply has other versions,
+the **‹ 2 / 2 ›** switcher under it steps between them.
+
+<p align="center">
+  <img src="./assets/readme/branching.png" width="620" alt="The end of a reply with the version switcher showing 2 / 2, the Copy, Retry and Branch buttons, and the pointer on Branch with its tooltip: Branch: new branch that ends at this reply, in this pane.">
+</p>
+
+The reply graph (`Cmd+G`, or **Graph** at the top right) draws every open chat
+as a tree, one node per reply. Click a node to open that reply.
+
+<p align="center">
+  <img src="./assets/readme/reply-graph.png" width="700" alt="The reply graph of a chat about C memory: one question, then four versions branching off it, with the current reply outlined.">
+</p>
+
+### Map
+
+A long reply can open with a map: a small tree of its sections. Click a node
+and the chat scrolls to that section. The arrows fold a branch of the map.
+
+**1. Click**
+
+<p align="center">
+  <img src="./assets/readme/map-1-click.png" width="600" alt="A reply titled Why GPUs Are Good at AI with a map of its sections; the pointer is on the map node Tensor cores.">
+</p>
+
+**2. Jump**
+
+<p align="center">
+  <img src="./assets/readme/map-2-jump.png" width="600" alt="The same chat scrolled to the Tensor cores section.">
+</p>
+
+### Outline rail
+
+When the window is wide and the reply in view has three or more headings, its
+headings line up to the right of the chat, and the section you are reading is
+highlighted. Click a heading to go to it.
+
+**1. Click**
+
+<p align="center">
+  <img src="./assets/readme/outline-rail-1-click.png" width="720" alt="A reply about crawling JavaScript pages, at the section Two-wave indexing with its flowchart; the outline rail on the right lists the headings, and the pointer is on What the renderer won't do.">
+</p>
+
+**2. Jump**
+
+<p align="center">
+  <img src="./assets/readme/outline-rail-2-jump.png" width="720" alt="The chat scrolled to the section What the renderer won't do, now highlighted in the outline rail.">
+</p>
+
+### Visual blocks
+
+Claude can write short blocks that Clade draws as pictures: timelines,
+flowcharts, comparisons, memory diagrams with pointer arrows, and callouts.
+
+<p align="center">
+  <img src="./assets/readme/visual-blocks-timeline.png" width="700" alt="A timeline block in a reply about CPU pipelining, from EDSAC in 1949 to the Pentium in 1993.">
+</p>
+
+### Split panes
+
+Open several chats side by side. `Cmd+D` splits the window, and each pane
+shows its own chat.
+
+<p align="center">
+  <img src="./assets/readme/split-panes.png" width="100%" alt="Two panes side by side: a chat about DNS with a flowchart of the lookup, and a chat about octopuses with a drawing of a color sac relaxed and contracted.">
+</p>
+
+**Also includes:** drawings inside replies, colored text, math and code blocks,
+a side panel for pages and documents Claude writes (with their saved
+versions), quoting part of a reply into your next message, chat search, light
+and dark themes, text size, model, mode and thinking pickers, Claude Code's
+own terminal (`Cmd+J`) and an in-app help page with the keyboard shortcuts
+([help.md](help.md)).
+
+## Requirements
 
 - A Mac with Apple silicon (M1 or later). Tested on macOS 27.
 - [Claude Code](https://code.claude.com/docs/en/overview), installed and
@@ -28,7 +104,7 @@ Code does the work, with your login.
 - Git. The first time you run `git`, macOS offers to install the Command Line
   Tools; accept. (Or download this repository as a ZIP from GitHub.)
 
-## Build and open
+## Install
 
 ```sh
 git clone https://github.com/mdadfarr/Clade.git
@@ -48,16 +124,16 @@ npm run package
 4. The first time you use a folder, Claude Code asks whether you trust it.
    Clade shows Claude Code's terminal for that question: choose **Yes, I trust
    this folder**. Its warning lists the permission hook and the `artifacts/`
-   rule that Clade added (see [Files Clade adds](#files-clade-adds-to-your-project)).
+   rule that Clade added (see [Files Clade adds](#files-clade-adds)).
 
 The app is signed only for the Mac that built it (ad hoc, not notarized), so
 it opens there without a warning. A copy sent to another Mac is blocked by
 macOS; each person should build their own.
 
-To get a newer version: `git pull`, `npm ci`, `npm run package`, then replace
-the app in Applications.
+**Updating:** `git pull`, `npm ci`, `npm run package`, then replace the app in
+Applications.
 
-### If something is wrong
+## Troubleshooting
 
 - **The sidebar says "Claude Code not found".** Install Claude Code, check that
   `claude` works in a new Terminal window, then quit and reopen Clade. Clade
@@ -68,90 +144,22 @@ the app in Applications.
 - **Nothing happens after you send.** Press `Cmd+J` to see Claude Code's
   terminal. It may be asking something there.
 
-## What it does
+## Privacy
 
-<p align="center">
-  <img src="./assets/readme/side-panel.png" width="100%" alt="The side panel showing ramp.html, a page Claude wrote with a slider for the ramp angle and the forces drawn on a ramp.">
-  <br><em>A page Claude wrote, open in the sandboxed side panel</em>
-</p>
+- Your messages go to Anthropic through Claude Code, as with `claude` in
+  Terminal. Clade's own code makes no internet connections and has no
+  analytics.
+- Clade listens on `127.0.0.1` only, so Claude Code's permission hook can show
+  its questions in the app.
+- The account row reads `claude auth status` with network access blocked; the
+  usage bars come from Claude Code's own `/usage`.
+- Pages in the side panel run in a sandbox with every network request blocked.
+- Claude Code's Artifact tool (pages published on claude.ai) is turned off for
+  the sessions Clade starts. Your own Claude Code settings are not changed.
 
-<p align="center">
-  <img src="./assets/readme/permission-card.png" width="100%" alt="A permission card: Claude wants to create forces.md, with the file's text, Allow once and Deny buttons, and a time bar.">
-  <br><em>Claude Code's permission question as a card</em>
-</p>
+Details: [docs/privacy.md](docs/privacy.md).
 
-<details>
-<summary>More screenshots: split panes and the reply graph</summary>
-<br>
-<p align="center">
-  <img src="./assets/readme/split-panes.png" width="100%" alt="Two chats side by side: a branch of the ramp chat with a new diagram, and a second chat.">
-  <br><em>Two chats side by side, each with its own <code>claude</code></em>
-</p>
-<p align="center">
-  <img src="./assets/readme/reply-graph.png" width="100%" alt="The reply graph: one chat as a tree of replies with a dashed branch, and a second chat.">
-  <br><em>The reply graph: every branch of every open chat</em>
-</p>
-</details>
-
-- **Chat.** Replies in a reading font, your messages in a bubble, tool steps
-  folded into one line, code with Copy, math (KaTeX), tables, and named colors.
-  A reply shows as plain text while Claude writes it.
-- **Drawings.** Claude draws diagrams in the reply (forces, memory, graphs,
-  flows). Clade reads them with its own strict parser: only shapes and text
-  are kept, in the app's colors, so they follow light and dark mode. Copy and
-  Save on hover.
-- **Side panel.** For a calculator, a chart with controls or a long document,
-  Claude writes one `.html` or `.md` file into `artifacts/`. The panel opens
-  when the file is written. The page runs in a sandbox with no network; Chart.js,
-  D3 and KaTeX are bundled. Every save is kept as a version.
-- **Permission cards.** Claude Code's questions as cards with Allow once and
-  Deny (with a reason). Clade never answers for you.
-- **Message box.** Attach files (paperclip, drop, or paste an image; Claude Code
-  gets the paths), and pick Claude Code's permission mode, thinking level,
-  skills and model.
-- **Branches.** Copy, Retry and Branch under every reply; edit a sent message;
-  a version switcher where a reply has siblings; the reply graph (`Cmd+G`).
-- **Panes.** Several chats side by side (`Cmd+D`), each running its own `claude`.
-- **Look.** Light, dark or system, and an accent color. Settings with `Cmd+,`.
-- **Terminal.** `Cmd+J` shows Claude Code's own terminal at any time.
-- **Account menu** (bottom of the sidebar): your plan, usage bars, settings and
-  help.
-
-| Keys | |
-|---|---|
-| `Cmd+O` | change folder |
-| `Cmd+T`, `Cmd+D`, `Cmd+W` | new chat pane, split right, close pane |
-| `Cmd+U` | attach files |
-| `Cmd+Shift+P` / `E` / `M` / `K` | mode, thinking, model, skills |
-| `Shift+Tab` (in the message box) | next permission mode |
-| `Esc` | stop Claude |
-| `Cmd+G`, `Cmd+J` | reply graph, terminal |
-| `Cmd+,` | settings |
-
-## Privacy and network
-
-- **Claude Code goes online; Clade does not.** Every message you send goes to
-  Anthropic through Claude Code, the same as using `claude` in Terminal. Clade's
-  own code makes no internet connections and has no analytics. In our test, the
-  app's processes opened no outside connections.
-- **One local server.** Clade listens on `127.0.0.1` only (random port, new
-  token at each launch) so that Claude Code's permission hook can show its
-  questions as cards.
-- **Account row.** Clade runs `claude auth status` with network access blocked
-  (`sandbox-exec`) and keeps only your email and plan. A Settings switch hides
-  the email.
-- **Usage bars.** When you open the account menu, Clade types `/usage` into
-  Claude Code and reads the screen. Claude Code fetches those numbers from
-  Anthropic.
-- **One link.** "Source on GitHub" in the account menu opens this repository in
-  your browser when you click it.
-- **Side panel pages** run in their own sandbox with every network request
-  blocked. They cannot reach the app or Claude Code.
-- **Claude Code's Artifact tool** (pages published on claude.ai) is turned off
-  for the sessions Clade starts (`--disallowedTools=Artifact`). Your own Claude
-  Code settings are not changed.
-
-## Files Clade adds to your project
+## Files Clade adds
 
 In the folder you pick:
 
@@ -160,23 +168,24 @@ In the folder you pick:
 | `CLAUDE.md` | One section between `<!-- design-app:start -->` and `<!-- design-app:end -->` that tells Claude how to write replies, draw and make pages. The rest of the file is kept. |
 | `design.json` | The look (theme, fonts, sizes). Created with defaults. |
 | `.claude/settings.local.json` | The permission-card hook (its command starts with `CLAUDE_DESIGN_TERMINAL_HOOK=1` and points into Clade.app), an allow rule for `Write` and `Edit` inside `artifacts/` only, and `skillOverrides` for skills you switch off. Other settings in the file are kept. |
-| `artifacts/` | Pages Claude writes, and `artifacts/.versions/` with older versions. |
+| `artifacts/` | Pages Claude writes, and `artifacts/.versions/` with up to 50 older versions of each. |
 | `attachments/` | Pictures you paste into the message box. |
-| `branches.json`, `chat-names.json` | Which chat was branched from which, and names you give chats. |
+| `branches.json`, `chat-names.json` | Which chat was branched from which, and names you give chats. If `branches.json` cannot be read, Clade keeps a copy as `branches.json.broken` before writing a new one. |
 | `backgrounds/` | A background picture, if you pick one. |
 | `.claude/skills/<name>/` | A skill you add from a folder. |
 
 Outside the folder:
 
-- `~/.claude/projects/…`: Claude Code's session files. Clade reads them. Branch,
-  Retry and Edit write a new session file there; existing files are never
-  changed.
-- `~/Library/Application Support/Clade`: Clade's own settings and the last folder.
+- `~/.claude/projects/…`: Claude Code's session files. Clade reads them.
+  Branch, Retry and Edit write a new session file there; existing files are
+  never changed.
+- `~/Library/Application Support/Clade`: Clade's own settings, the last folder,
+  and the hook's port and token file.
 - `~/Library/Caches/com.clade.app` and `~/Library/Preferences/com.clade.app.plist`:
   made by macOS and Electron.
 
-If you move Clade.app after using it, open each folder in Clade once so the hook
-points at the new place.
+If you move Clade.app after using it, open each folder in Clade once so the
+hook points at the new place.
 
 ## Uninstall
 
@@ -190,7 +199,8 @@ points at the new place.
    - In `.claude/settings.local.json`, delete the `PermissionRequest` hook whose
      command starts with `CLAUDE_DESIGN_TERMINAL_HOOK=1`, and the two allow
      rules `Write(/artifacts/**)` and `Edit(/artifacts/**)`.
-   - Delete `design.json`, `branches.json` and `chat-names.json`. Keep or delete
+   - Delete `design.json`, `branches.json` (and `branches.json.broken`, if
+     there is one) and `chat-names.json`. Keep or delete
      `artifacts/`, `attachments/` and `backgrounds/`: they hold your content.
 
 Your Claude Code login, settings and chats are not touched.
@@ -203,35 +213,8 @@ npm test
 ```
 
 `out/Clade.app` is a copy: run `npm run package` again to get changes into it.
-Debug switches: `CLADE_WINDOW=900x640` (start size), `CLADE_ARTIFACT_LOG=1`
-(print blocked side-panel requests), `CLADE_WHEEL_LOG=1` (print wheel events).
-
-<details>
-<summary>Where things are in the source</summary>
-
-| File | What |
-|---|---|
-| `src/main.ts` | main process: claude in a pty, sessions, branches, cards, wiring |
-| `src/renderer.ts`, `index.html`, `app.css`, `tokens.css` | the page |
-| `src/session.ts`, `branches.ts`, `graph.ts`, `chats.ts` | session parsing, branch files, reply graph, chat list |
-| `src/cards.ts`, `hook.ts` | permission cards and the Claude Code hook |
-| `src/md.ts`, `markup.ts`, `highlight.ts`, `diagrams.ts`, `draw.ts` | replies, blocks, code coloring, drawings |
-| `src/artifacts.ts`, `artifact-host.ts` | side panel rules and the sandboxed view |
-| `src/design*.ts`, `themes.ts` | design.json, contrast checks, accents |
-| `src/settings.ts`, `composer.ts`, `skills.ts`, `stream.ts` | app settings, attachments, skills, live preview |
-| `src/account.ts`, `usage.ts`, `shell-path.ts` | `auth status`, `/usage`, `PATH` from the login shell |
-| `src/claude-md.ts`, `help.md` | the CLAUDE.md section and the in-app help |
-| `scripts/package.mjs` | builds `out/Clade.app` |
-| `docs/` | test findings and the Tauri move plans |
-
-</details>
-
-### Tauri version (unfinished)
-
-`src-tauri/` holds a Tauri shell that is not finished: the app it builds needs
-this repository and Node.js at run time, and its side panel is empty. Use the
-Electron build above. `npm run app:dev` and `npm run app:build` are for working
-on it only.
+Debug switches, a map of the source files and the unfinished Tauri version are
+in [docs/development.md](docs/development.md).
 
 ## License
 
