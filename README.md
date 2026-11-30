@@ -8,6 +8,14 @@ replies, a reply graph, and a map and outline for long replies.
   <img src="./assets/readme/hero.png" width="100%" alt="Clade in dark mode: the chat list on the left, a reply about avoiding double frees in C with a colored map of its sections, and the outline rail on the right listing the reply's headings.">
 </p>
 
+<details>
+<summary><b>▶ Watch: the new-chat screen</b></summary>
+<br>
+<p align="center">
+  <img src="./assets/readme/demo-new-chat.gif" width="100%" alt="Clade's new-chat screen: the heading What are we working on?, the message box, and jellyfish moving slowly behind it.">
+</p>
+</details>
+
 Clade runs your own `claude` in a hidden terminal, types what you send, and
 draws the chat from Claude Code's session file. It has no AI, account or API
 of its own: Claude Code does the work, with your login.
@@ -28,12 +36,29 @@ the **‹ 2 / 2 ›** switcher under it steps between them.
   <img src="./assets/readme/branching.png" width="620" alt="The end of a reply with the version switcher showing 2 / 2, the Copy, Retry and Branch buttons, and the pointer on Branch with its tooltip: Branch: new branch that ends at this reply, in this pane.">
 </p>
 
+<details>
+<summary><b>▶ Watch: branch from the graph and send a new question</b></summary>
+<br>
+<p align="center">
+  <img src="./assets/readme/demo-branching.gif" width="100%" alt="In the reply graph, the pointer hovers a reply and clicks Branch from here. A new empty branch opens; the user types explain graphs more and sends it. After Claude's reply, the graph shows the new reply as a new node.">
+</p>
+</details>
+
 The reply graph (`Cmd+G`, or **Graph** at the top right) draws every open chat
-as a tree, one node per reply. Click a node to open that reply.
+as a tree, one node per reply. Click a node to open that reply, or hover it
+and click **Branch from here** to start a new branch there.
 
 <p align="center">
   <img src="./assets/readme/reply-graph.png" width="700" alt="The reply graph of a chat about C memory: one question, then four versions branching off it, with the current reply outlined.">
 </p>
+
+<details>
+<summary><b>▶ Watch: open the graph and jump to a reply</b></summary>
+<br>
+<p align="center">
+  <img src="./assets/readme/demo-reply-graph.gif" width="100%" alt="A chat about CPUs; the reply graph opens, the pointer hovers a node to preview the reply, clicks it, and the chat opens at that reply.">
+</p>
+</details>
 
 ### Map
 
@@ -51,6 +76,14 @@ and the chat scrolls to that section. The arrows fold a branch of the map.
 <p align="center">
   <img src="./assets/readme/map-2-jump.png" width="600" alt="The same chat scrolled to the Tensor cores section.">
 </p>
+
+<details>
+<summary><b>▶ Watch: click a map node</b></summary>
+<br>
+<p align="center">
+  <img src="./assets/readme/demo-map.gif" width="100%" alt="A reply titled How results get ranked with a map; the pointer clicks the node User behavior and the chat scrolls to that section.">
+</p>
+</details>
 
 ### Outline rail
 
