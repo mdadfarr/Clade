@@ -89,3 +89,7 @@ test('every CSS variable the page uses is defined (a renamed token left drawings
   for (const v of Object.values(require('./draw').DRAW_COLORS as Record<string, string>)) used.add(v);
   assert.deepStrictEqual([...used].filter((v) => !defined.has(v)), []);
 });
+
+test('the jellyfish tint sits inside the video edges (an edge pixel of the moving layer showed as an accent line)', () => {
+  assert.match(css, /#jelly \.tint \{[^}]*inset: 2px/);
+});

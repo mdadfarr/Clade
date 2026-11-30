@@ -28,7 +28,9 @@ body.dark ::selection { background: color-mix(in srgb, var(--accent) 32%, transp
 #jelly { position: absolute; inset: 0; z-index: -1; isolation: isolate; pointer-events: none; opacity: 0; transition: opacity var(--video-fade) ease-out; mix-blend-mode: screen; }
 body.newchat #jelly.ready { opacity: 1; }
 #jelly video { display: block; width: 100%; height: 100%; object-fit: cover; }
-#jelly .tint { position: absolute; inset: 0; background: var(--accent); mix-blend-mode: multiply; }
+/* inset 2px: at the layer's edges (anti-aliased when the dive moves it by fractions of a pixel) the tint
+   would blend over nothing and show as an accent line; there only the video shows, and it drops out */
+#jelly .tint { position: absolute; inset: 2px; background: var(--accent); mix-blend-mode: multiply; }
 body[data-theme='ivory'] #jelly { mix-blend-mode: multiply; }
 body[data-theme='ivory'] #jelly video { filter: invert(1); }
 body[data-theme='ivory'] #jelly .tint { mix-blend-mode: lighten; }
