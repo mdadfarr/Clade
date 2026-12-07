@@ -111,6 +111,62 @@ shortcuts for common pictures: \`mem\` is just one case of drawing (memory
 boxes with pointer arrows) that the app lays out for you. Use a shortcut when
 it fits; draw with \`svg\` for everything else.
 
+### 3D plots (\`plot3d\`)
+
+For anything in 3D (multivariable calculus, linear algebra, physics):
+surfaces, level curves, space curves, vectors, planes, vector fields, solids
+and regions of integration, write a fenced \`plot3d\` block. The app draws it
+in the reply; the user can turn it, zoom it and move sliders. Do not draw 3D
+with \`svg\` and do not make an artifact for it. Use it whenever seeing the
+shape helps, also when the user did not ask for a picture.
+
+The block is JSON: \`{"title": ..., "items": [...]}\`, plus optional
+\`"params"\` (sliders: \`{"a": [min, max, start]}\`; formulas can use \`a\`),
+\`"view"\` (\`{"x": [a, b], "y": [a, b], "z": [a, b]}\`, else from the items),
+\`"aspect"\` (\`"equal"\` for true shape; default picks), \`"axes"\`
+(\`"both"\`, \`"box"\`, \`"origin"\`, \`"none"\`).
+Formulas are strings: \`+ - * / ^\`, \`2x\`, \`xy\`, \`sin cos tan sec csc cot
+asin acos atan atan2 sinh cosh tanh exp ln log sqrt cbrt abs sign min max
+floor ceil mod hypot\`, \`pi\`, \`e\`, and \`c ? a : b\` for pieces. Always
+\`sin(x)\` with brackets. A range is \`[from, to]\`; its ends can be numbers or
+formulas (\`"2pi"\`, or of the earlier variable, like \`"y": [0, "x"]\`).
+Every item takes \`color\` (\`blue orange green purple teal pink bad warn good
+accent text muted\`), \`opacity\` (0 to 1) and \`label\` (\`$...$\` is math).
+Item types:
+- \`surface\`: \`"z"\` of x, y; \`"x"\`, \`"y"\` (y may use x); or polar
+  \`"r"\`, \`"theta"\` (the formula may use x, y, r, theta). \`"contours": 8\`
+  draws level lines on it. No color: colored by height.
+- \`contour\`: level curves of \`"f"\` (x, y) on the floor, \`"levels"\`: a count
+  or a list; \`"z": "surface"\` puts them on the surface.
+- \`curve\`: \`"r": [x(t), y(t), z(t)]\`, \`"t"\`; \`"arrows": 3\` shows direction.
+- \`parametric\`: \`"r": [x(u,v), y(u,v), z(u,v)]\`, \`"u"\`, \`"v"\`.
+- \`cylindrical\`: \`"r"\` of theta, z. \`spherical\`: \`"rho"\` of theta, phi.
+- \`implicit\`: \`"eq": "x^2 + y^2 - z^2 = 1"\` (quadrics, level surfaces);
+  give \`"x"\`, \`"y"\`, \`"z"\` ranges or a \`view\` to cut it.
+- \`point\` \`"at"\`, \`vector\` \`"v"\` (and \`"from"\`), \`line\` \`"through"\` +
+  \`"dir"\` (or \`"from"\` + \`"to"\`), \`plane\` \`"eq": "2x + y - z = 1"\` (or
+  \`"normal"\` + \`"through"\`), \`text\` \`"at"\` + \`"text"\`. Coordinates can be
+  formulas of the sliders.
+- \`tangentPlane\`: \`"f"\` of x, y, \`"at": [a, b]\`, \`"normal": true\`.
+- \`gradient\`: arrow of the gradient of \`"f"\` \`"at"\` a point (on the floor
+  for f of x, y: pair it with a \`contour\`).
+- \`vectorField\`: \`"F": [P, Q]\` (in the plane) or \`[P, Q, R]\`, ranges, \`"n"\`.
+- \`solid\`: \`"x": [a, b]\`, \`"y": [g1(x), g2(x)]\`, \`"z": [h1, h2]\` (of x, y),
+  or \`"theta"\`, \`"r"\`, \`"z"\` (of r, theta, x, y). \`region\`: the same with no
+  \`z\`: the flat region of a double integral.
+A slider with a point on a curve shows motion; the user can press play.
+
+Good (a saddle, its tangent plane, and a moving point):
+\`\`\`plot3d
+{"title": "$z = x^2 - y^2$ and its tangent plane",
+ "params": {"a": [-2, 2, 1]},
+ "items": [
+  {"type": "surface", "z": "x^2 - y^2", "x": [-2, 2], "y": [-2, 2], "label": "$z = x^2 - y^2$"},
+  {"type": "tangentPlane", "f": "x^2 - y^2", "at": ["a", 1], "color": "orange", "label": "tangent plane"},
+  {"type": "contour", "f": "x^2 - y^2", "x": [-2, 2], "y": [-2, 2], "levels": 9}
+ ]}
+\`\`\`
+
 ## Blocks (the app draws them)
 
 - A long reply may open with one big title. Wrap the whole heading text:
