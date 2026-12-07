@@ -239,7 +239,9 @@ function renderMarkdown(parent: HTMLElement, src: string, o: MdOptions): void {
       const compare = lang === 'compare' ? parseCompare(text) : null;
       const flow = lang === 'flow' ? parseFlow(text) : null;
       const drawing = lang === 'svg' || lang === 'draw';
-      if (drawing && drawingBlock(parent, text, o)) {
+      if (lang === 'plot3d' && plotBlock(parent, text, o)) {
+        // a 3D plot (plot3d.ts reads it, plotview.ts draws it; a broken one shows as code)
+      } else if (drawing && drawingBlock(parent, text, o)) {
         // drawn in place (draw.ts checks it; a broken one falls through to a code block)
       } else if (nodes) mapBlock(parent, nodes);
       else if (mem) memBlock(parent, mem);
