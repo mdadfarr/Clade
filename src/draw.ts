@@ -334,6 +334,24 @@ function drawPreviewParts(text: string): DrawPreviewPart[] {
   };
   for (let i = 0; i < lines.length; i++) {
     const t = lines[i].trim();
+    const plot = /^```\s*plot3d\s*$/.test(t) || (/^\{/.test(t) && /"(items|type)"\s*:/.test(lines.slice(i, i + 3).join(' ')));
+    if (plot) {
+      // a 3D plot's JSON (with or without its fence on screen): up to where its braces close
+      flush();
+      let depth = 0, seen = false, done = false;
+      for (; i < lines.length; i++) {
+        const l = lines[i].replace(/"(\\.|[^"\\])*"/g, '""');
+        depth += (l.match(/\{/g) ?? []).length - (l.match(/\}/g) ?? []).length;
+        seen ||= l.includes('{');
+        if (seen && depth <= 0) {
+          done = true;
+          if (/^\s*```\s*$/.test(lines[i + 1] ?? '')) i++;
+          break;
+        }
+      }
+      out.push({ kind: 'draw', width: 600, height: 450, done });
+      continue;
+    }
     if (!/^(```\s*(svg|draw)\s*$|<svg[\s>]|<svg$|<\?xml)/.test(t)) {
       if (!/^```\s*$/.test(t) || !out.length || out[out.length - 1].kind !== 'draw' || buf.length) buf.push(lines[i]);
       continue;
