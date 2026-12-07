@@ -2345,6 +2345,7 @@ window.addEventListener(
   (e) => {
     if (api.wheelLog) api.logWheel(`wheel deltaY=${e.deltaY} deltaX=${e.deltaX} ctrlKey=${e.ctrlKey} metaKey=${e.metaKey} deltaMode=${e.deltaMode} graph=${graphOpen} t=${Math.round(e.timeStamp)}`);
     if (e.ctrlKey) {
+      if (plotTakesWheel(e)) return; // a focused 3D plot zooms itself (plotview.ts)
       e.preventDefault();
       return onPinch(e);
     }
