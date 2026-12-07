@@ -249,6 +249,38 @@ body:not(.multi) #bar > * { pointer-events: auto; }
 .drawbtn { display: flex; align-items: center; gap: 4px; padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-2); font: 12px var(--font-ui); cursor: pointer; }
 .drawbtn:hover { color: var(--text-1); background: var(--raised); }
 
+/* 3D plots (```plot3d, plotview.ts): the picture on the surface color, its labels in HTML on top */
+.plot3d { position: relative; width: 100%; margin: var(--sp-block) 0; }
+.plotstage { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 72vh; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--surface); overflow: hidden; cursor: grab; touch-action: none; }
+.plotstage:active { cursor: grabbing; }
+.plot3d.active .plotstage { border-color: var(--accent-text); }
+.plotstage:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.plotgl, .plotpic { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.plotpic { object-fit: contain; }
+.plotlabels { position: absolute; inset: 0; pointer-events: none; }
+.plotwait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--t-muted); font: 13px var(--font-ui); }
+.plotlabel { font: 500 13px var(--font-ui); white-space: nowrap; text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
+.plottick { font: 11px var(--font-ui); white-space: nowrap; }
+.plotaxisname { font: italic 600 13px var(--font-ui); }
+.plotaxisname.origin { font-size: 14px; }
+.plotprobe, .plotwait[hidden], .plotpic[hidden] { display: none; }
+.plotbar { z-index: 2; }
+.plot3d:hover .plotbar, .plot3d:focus-within .plotbar { opacity: 1; }
+.plottitle { margin: 6px 2px 0; color: var(--text-2); font: 13px var(--font-ui); text-align: center; }
+.plotparams { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 8px 2px 0; }
+.plotparams:empty, .plotlegend:empty, .ploterr:empty { display: none; }
+.plotparam { display: flex; align-items: center; gap: 8px; font: 13px var(--font-ui); color: var(--text-2); }
+.plotparam input[type=range] { width: 150px; accent-color: var(--accent-text); }
+.plotpval { min-width: 4ch; font-variant-numeric: tabular-nums; color: var(--text-1); }
+.plotplay { display: flex; align-items: center; justify-content: center; width: 24px; height: 22px; padding: 0; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.plotplay:hover { color: var(--text-1); background: var(--raised); }
+.plotlegend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 2px 0; font: 13px var(--font-ui); color: var(--text-2); }
+.plotchip { display: inline-flex; align-items: center; gap: 6px; }
+.plotswatch { width: 10px; height: 10px; border-radius: 3px; }
+.ploterr { margin: 6px 2px 0; font: 12px var(--font-ui); color: var(--t-warn); }
+
 /* code blocks: a filled box with a 1 px border; the language and Copy show in the corner under the cursor */
 .code { position: relative; margin: var(--sp-block) 0; border: 1px solid var(--border); border-radius: var(--r-code); overflow: hidden; background: var(--code-bg); }
 .codehead { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 8px; padding: 0 0 0 8px; font: var(--label-size) var(--font-ui); color: var(--text-3);
