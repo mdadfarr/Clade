@@ -6,7 +6,7 @@ import * as http from 'http';
 import * as pty from 'node-pty';
 import { DEFAULT_DESIGN, Design, designOverrides, PICTURE_NAME, readDesign, resolveTheme, Theme } from './design';
 import { CLAUDE_MD, MD_END, MD_OLD_MARKER, MD_START } from './claude-md';
-import { buildChats } from './chats';
+import { buildChats, chatSessions } from './chats';
 import { artifactName, mergeAllow, typeOf } from './artifacts';
 import { registerArtifactScheme, startArtifacts } from './artifact-host';
 import { ACCENT_NAMES, ACCENTS, applyLook, BASE, DEFAULT_LOOK, isAccentName, matchLook } from './themes';
@@ -1103,6 +1103,48 @@ app.whenReady().then(async () => {
       fs.writeFileSync(namesFile(), setName(before, id, name));
     } catch (e) {
       noteTo(focused(), `Could not rename the chat: ${(e as Error).message}`);
+    }
+    treeKey = '';
+    pollAll();
+  });
+  // Delete a chat (user click, after the list asked "Delete?"): the root session and all its branches go to
+  // the macOS Trash (with their subagent folders), so a mistake can be put back from there. Not while
+  // Claude works in it. A pane that showed it gets a new chat.
+  ipcMain.on('delete-chat', async (_e, id: unknown) => {
+    if (typeof id !== 'string' || !UUID.test(id)) return;
+    loadBranches();
+    const files = fs.existsSync(sessionDir()) ? fs.readdirSync(sessionDir()).filter((n) => n.endsWith('.jsonl') && UUID.test(n.slice(0, -6))).map((n) => n.slice(0, -6)) : [];
+    const inPanes = [...runners.values()].flatMap((r) => [r.viewId, r.sessionId]).filter(Boolean);
+    const mine = chatSessions(id, [...new Set([...files, ...inPanes])], branches);
+    const panes = [...runners.values()].filter((r) => mine.includes(r.viewId) || mine.includes(r.sessionId));
+    if (panes.some(busyR)) return void noteTo(focused(), 'Cannot delete a chat while Claude is working in it. Stop it first.');
+    for (const r of panes) stopRunner(r);
+    if (panes.length) await new Promise((ok) => setTimeout(ok, 600)); // a stopped claude may still write its last line
+    const failed: string[] = [];
+    for (const s of mine)
+      for (const p of [sessionFile(s), path.join(sessionDir(), s)]) {
+        if (!fs.existsSync(p)) continue;
+        try {
+          await shell.trashItem(p);
+        } catch {
+          failed.push(path.basename(p));
+        }
+      }
+    try {
+      const before = fs.existsSync(namesFile()) ? fs.readFileSync(namesFile(), 'utf8') : null;
+      if (before !== null && mine.some((s) => parseNames(before)[s])) {
+        let text: string = before;
+        for (const s of mine) text = setName(text, s, '');
+        fs.writeFileSync(namesFile(), text);
+      }
+    } catch {
+      // the name stays; with no session left it is never shown
+    }
+    if (failed.length) noteTo(focused(), `Could not move to the Trash: ${failed.join(', ')}`);
+    for (const r of panes) {
+      r.branchOf = '';
+      const nid = randomUUID();
+      runClaude(r, nid, ['--session-id', nid]);
     }
     treeKey = '';
     pollAll();
