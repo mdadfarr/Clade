@@ -40,6 +40,9 @@ contextBridge.exposeInMainWorld('api', {
   newChat: (pane: string) => ipcRenderer.send('new-chat', pane),
   renameChat: (id: string, name: string) => ipcRenderer.send('rename-chat', id, name),
   deleteChat: (id: string) => ipcRenderer.send('delete-chat', id),
+  highlightAdd: (session: string, h: unknown) => ipcRenderer.send('highlight-add', session, h),
+  highlightRemove: (session: string, ids: string[]) => ipcRenderer.send('highlight-remove', session, ids),
+  onHighlights: (cb: (marks: unknown) => void) => ipcRenderer.on('highlights', (_e, m) => cb(m)),
   // message box controls
   pathOf: (file: File) => webUtils.getPathForFile(file), // the path of a dropped file; the file itself is not read
   pickFiles: () => ipcRenderer.invoke('pick-files'),

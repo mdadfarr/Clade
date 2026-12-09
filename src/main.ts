@@ -6,7 +6,7 @@ import * as http from 'http';
 import * as pty from 'node-pty';
 import { DEFAULT_DESIGN, Design, designOverrides, PICTURE_NAME, readDesign, resolveTheme, Theme } from './design';
 import { CLAUDE_MD, MD_END, MD_OLD_MARKER, MD_START } from './claude-md';
-import { buildChats, chatSessions } from './chats';
+import { buildChats, chatSessions, rootOf } from './chats';
 import { artifactName, mergeAllow, typeOf } from './artifacts';
 import { registerArtifactScheme, startArtifacts } from './artifact-host';
 import { ACCENT_NAMES, ACCENTS, applyLook, BASE, DEFAULT_LOOK, isAccentName, matchLook } from './themes';
@@ -18,6 +18,7 @@ import { execFile } from 'child_process';
 const { pastedName } = require('./composer') as { pastedName(mime: string, when: Date, n: number): string | null };
 import { Chat, ChatItem, cutSession, parseSession, settle } from './session';
 import { parseNames, setName } from './names';
+import { addHighlight, parseHighlights, removeHighlights } from './highlights';
 import { buildGraph, layoutGraph } from './graph';
 import { Branch, firstWords, parseBranches, UUID } from './branches';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
@@ -213,6 +214,8 @@ const sessionDir = () => path.join(os.homedir(), '.claude', 'projects', fs.realp
 const sessionFile = (id: string) => path.join(sessionDir(), `${id}.jsonl`);
 const branchesFile = () => path.join(folder, 'branches.json');
 const namesFile = () => path.join(folder, 'chat-names.json'); // names given in the app (Claude Code's files are never written)
+const highlightsFile = () => path.join(folder, 'highlights.json'); // text highlighted in the app, by chat (root session)
+const readText = (f: string) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null);
 function readNames(): Record<string, string> {
   try {
     return parseNames(fs.existsSync(namesFile()) ? fs.readFileSync(namesFile(), 'utf8') : null);
@@ -366,7 +369,7 @@ function pollTree(): void {
   if (!win) return;
   const files = fs.existsSync(sessionDir()) ? fs.readdirSync(sessionDir()).filter((n) => UUID.test(n.replace(/\.jsonl$/, '')) && n.endsWith('.jsonl')) : [];
   const all = [...runners.values()];
-  const tKey = [focusPane, ...all.map((r) => `${r.pane}:${r.viewId}:${r.sessionId}:${busyR(r)}:${r.branchOf}`), statKey(branchesFile()), statKey(namesFile()), ...files.map((n) => n + statKey(path.join(sessionDir(), n)))].join('|');
+  const tKey = [focusPane, ...all.map((r) => `${r.pane}:${r.viewId}:${r.sessionId}:${busyR(r)}:${r.branchOf}`), statKey(branchesFile()), statKey(namesFile()), statKey(highlightsFile()), ...files.map((n) => n + statKey(path.join(sessionDir(), n)))].join('|');
   if (tKey === treeKey) return;
   treeKey = tKey;
   loadBranches();
@@ -401,6 +404,13 @@ function pollTree(): void {
     toPane(r, 'graph', { nodes, current: graph.current, session: r.viewId, error: branchesError });
   }
   win.webContents.send('pane-titles', titles);
+  let marks = {};
+  try {
+    marks = parseHighlights(readText(highlightsFile()));
+  } catch {
+    // unreadable file: no highlights shown
+  }
+  win.webContents.send('highlights', marks);
 }
 
 function pollAll(): void {
@@ -1107,6 +1117,27 @@ app.whenReady().then(async () => {
     treeKey = '';
     pollAll();
   });
+  // Highlights (user click on a selection): saved in highlights.json under the chat's root session, so
+  // every branch of the chat shares them. The page names the session it shows; the root is found here.
+  const changeHighlights = (session: unknown, change: (text: string | null, root: string) => string, what: string) => {
+    if (typeof session !== 'string' || !UUID.test(session)) return;
+    loadBranches();
+    try {
+      fs.writeFileSync(highlightsFile(), change(readText(highlightsFile()), rootOf(session, branches)));
+    } catch (e) {
+      noteTo(focused(), `Could not ${what}: ${(e as Error).message}`);
+    }
+    treeKey = '';
+    pollAll();
+  };
+  ipcMain.on('highlight-add', (_e, session: unknown, h: unknown) => {
+    const o = h && typeof h === 'object' && !Array.isArray(h) ? (h as Record<string, unknown>) : {};
+    changeHighlights(session, (text, root) => addHighlight(text, root, { id: randomUUID(), msg: o.msg, start: o.start, text: o.text, quote: o.quote, created: new Date().toISOString() }), 'save the highlight');
+  });
+  ipcMain.on('highlight-remove', (_e, session: unknown, ids: unknown) => {
+    if (!Array.isArray(ids) || !ids.every((i) => typeof i === 'string')) return;
+    changeHighlights(session, (text, root) => removeHighlights(text, root, ids as string[]), 'remove the highlight');
+  });
   // Delete a chat (user click, after the list asked "Delete?"): the root session and all its branches go to
   // the macOS Trash (with their subagent folders), so a mistake can be put back from there. Not while
   // Claude works in it. A pane that showed it gets a new chat.
@@ -1139,6 +1170,12 @@ app.whenReady().then(async () => {
       }
     } catch {
       // the name stays; with no session left it is never shown
+    }
+    try {
+      const before = readText(highlightsFile());
+      if (before !== null && parseHighlights(before)[id]) fs.writeFileSync(highlightsFile(), removeHighlights(before, id));
+    } catch {
+      // the highlights stay; with no session left they are never shown
     }
     if (failed.length) noteTo(focused(), `Could not move to the Trash: ${failed.join(', ')}`);
     for (const r of panes) {
