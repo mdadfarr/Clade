@@ -247,6 +247,7 @@ const X_ICON = ['m4.5 4.5 7 7M11.5 4.5l-7 7'];
 const CHECK_ICON = ['m3.5 8.5 3 3 6-7'];
 const DOWN_ICON = ['m4 6 4 4 4-4'];
 const PEN_ICON = ['M10.5 3 13 5.5 6 12.5H3.5V10z', 'm9 4.5 2.5 2.5'];
+const TRASH_ICON = ['M3 4.5h10', 'M6.5 4.5V3h3v1.5', 'M4.5 4.5l.7 8.5h5.6l.7-8.5', 'M6.8 7v4M9.2 7v4'];
 const MODE_NAMES: [string, string, string][] = [
   ['manual', 'Ask', 'Asks before edits and commands'],
   ['acceptEdits', 'Accept edits', 'Edits files without asking; still asks for commands'],
@@ -2906,6 +2907,17 @@ function renderChats(): void {
       e.stopPropagation();
       renameIn(row, c.id, c.name);
     });
+    if (!c.running) {
+      const del = add(row, 'span', 'chatpen chatdel');
+      del.setAttribute('role', 'button');
+      del.setAttribute('aria-label', 'Delete');
+      del.title = 'Delete (to the Trash)';
+      icon(del, TRASH_ICON, 12, 1.4);
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        confirmDelete(row, c);
+      });
+    }
     row.addEventListener('click', () => {
       if (c.current) return;
       document.body.classList.remove('sideopen');
