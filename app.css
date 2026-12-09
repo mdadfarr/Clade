@@ -154,6 +154,14 @@ body.newchat .chatgroup:first-child:has(+ .chatrow.current + .chatgroup) ~ .chat
 .chatpen { flex-shrink: 0; display: none; align-items: center; margin: -3px 0; padding: 3px; border-radius: 6px; color: var(--text-3); }
 .chatrow:hover .chatpen, .chatrow:focus-visible .chatpen { display: flex; }
 .chatpen:hover { color: var(--text-1); background: var(--row-active); }
+.chatrow .chatdel { order: 3; margin-left: -6px; }
+.chatdel:hover { color: var(--t-bad); }
+.chatrow.confirming { cursor: default; gap: 6px; background: var(--row-active); color: var(--text-1); }
+.delq { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.delbtn { flex-shrink: 0; padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-2); font: 12px var(--font-ui); cursor: pointer; }
+.delbtn:hover { color: var(--text-1); background: var(--raised); }
+.delbtn.danger { border-color: var(--t-bad); color: var(--t-bad); }
+.delbtn.danger:hover { background: var(--t-bad); color: var(--bg); }
 .chatrow.editing { cursor: default; padding: 4px 8px; }
 .renamebox { flex: 1; min-width: 0; padding: 4px 8px; border: 1px solid var(--accent-text); border-radius: 6px; background: var(--input-bg); color: var(--text-1); font: inherit; outline: none; }
 .chatcount { flex-shrink: 0; display: flex; align-items: center; gap: 3px; }
