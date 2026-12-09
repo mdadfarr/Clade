@@ -431,9 +431,31 @@ function sendsOnKey(key: string, shift: boolean, composing: boolean, text: strin
 // ---- reply with a selection ----
 const QUOTE_MAX = 2000;
 /** Selected text as a quote for the message box: each line starts with "> ", then an empty line. */
-function quoteText(text: string): string {
-  const t = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, QUOTE_MAX);
+function quoteText(text: string, max = QUOTE_MAX): string {
+  const t = text.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
   return t.split('\n').map((l) => (l.trim() ? `> ${l}` : '>')).join('\n') + '\n\n';
+}
+
+// ---- highlights ----
+const HIGHLIGHTS_QUOTE_MAX = 60000;
+/** What "Add to message" puts in the message box: every highlight's text, oldest first, with a rule
+ *  between them (the box sends it as one quote). */
+function highlightsQuote(list: { quote: string; created: string }[]): string {
+  return [...list]
+    .sort((a, b) => a.created.localeCompare(b.created))
+    .map((h) => h.quote.trim())
+    .filter(Boolean)
+    .join('\n\n---\n\n');
+}
+
+/** The text a highlight points at, found again in a message's drawn text: at its own place if the text
+ *  is still there, else the copy nearest to it. null if the message no longer has that text. */
+function findHighlight(drawn: string, h: { start: number; text: string }): { start: number; end: number } | null {
+  if (!h.text) return null;
+  if (drawn.startsWith(h.text, h.start)) return { start: h.start, end: h.start + h.text.length };
+  let best = -1;
+  for (let i = drawn.indexOf(h.text); i >= 0; i = drawn.indexOf(h.text, i + 1)) if (best < 0 || Math.abs(i - h.start) < Math.abs(best - h.start)) best = i;
+  return best < 0 ? null : { start: best, end: best + h.text.length };
 }
 
 /** Quotes sent before Reply kept TeX hold selection.toString() of KaTeX: each MathML symbol on its own
@@ -477,4 +499,4 @@ function repairMathDump(text: string): string {
 }
 
 if (typeof module !== 'undefined')
-  module.exports = { mapTree, mapVisible, mapIndentStep, parseMem, memTarget, memCells, parseTimeline, parseCompare, parseFlow, TONE_NAMES, SIZE_NAMES, FX_NAMES, tagKind, parseFxHeading, stripTags, parseMap, normHeading, findHeading, tableCells, parseTable, calloutOf, CALLOUTS, toolNames, sendsOnKey, quoteText, repairMathDump };
+  module.exports = { mapTree, mapVisible, mapIndentStep, parseMem, memTarget, memCells, parseTimeline, parseCompare, parseFlow, TONE_NAMES, SIZE_NAMES, FX_NAMES, tagKind, parseFxHeading, stripTags, parseMap, normHeading, findHeading, tableCells, parseTable, calloutOf, CALLOUTS, toolNames, sendsOnKey, quoteText, repairMathDump, highlightsQuote, findHighlight, HIGHLIGHTS_QUOTE_MAX };
