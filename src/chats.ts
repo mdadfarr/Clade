@@ -52,6 +52,12 @@ export function rootOf(id: string, branches: Branch[]): string {
   return at;
 }
 
+/** Every session of the chat whose root is `root` (the root itself and all branches below it), out of `ids`. */
+export function chatSessions(root: string, ids: string[], branches: Branch[]): string[] {
+  const out = ids.filter((id) => rootOf(id, branches) === root);
+  return out.includes(root) ? out : [root, ...out];
+}
+
 /** names: the app's own names by root id (chat-names.json). Else a name from Claude Code's /rename, else the first words. */
 export function buildChats(sessions: SessionInfo[], branches: Branch[], current: string, now: number, names: Record<string, string> = {}): ChatRow[] {
   const families = new Map<string, SessionInfo[]>();
