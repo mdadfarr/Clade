@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { buildChats, chatTitle, dateGroup, rootOf } from './chats';
+import { buildChats, chatSessions, chatTitle, dateGroup, rootOf } from './chats';
 import { parseSession } from './session';
 
 const line = (o: unknown) => JSON.stringify(o);
@@ -73,4 +73,17 @@ test("chats: a name given in the app wins, then Claude Code's /rename, then the 
   const rows = buildChats(sessions, [], 'A', NOW, { A: 'Trip', C: long });
   assert.deepStrictEqual(rows.map((r) => [r.id, r.title, r.named]), [['B', 'Bug hunt', false], ['A', 'Trip', true], ['C', chatTitle(long), true]]);
   assert.strictEqual(rows[2].name, long); // a rename starts from the whole name
+});
+
+test('chatSessions: a chat is its root and every branch below it, nothing else', () => {
+  const A = '11111111-1111-4111-8111-111111111111', B = '22222222-2222-4222-8222-222222222222';
+  const C = '33333333-3333-4333-8333-333333333333', D = '44444444-4444-4444-8444-444444444444';
+  const br = [
+    { id: B, parent: A, created: '' },
+    { id: C, parent: B, created: '' }, // a branch of a branch
+  ] as any;
+  assert.deepStrictEqual(chatSessions(A, [A, B, C, D], br).sort(), [A, B, C].sort());
+  assert.deepStrictEqual(chatSessions(D, [A, B, C, D], br), [D]);
+  // root file already gone: its branches still belong to it, and the root id is kept for its subagent folder
+  assert.deepStrictEqual(chatSessions(A, [B, C], br), [A, B, C]);
 });
