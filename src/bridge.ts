@@ -78,6 +78,7 @@
     onChats: on('chats'),
     newChat: send('new-chat'),
     renameChat: send('rename-chat'),
+    deleteChat: send('delete-chat'),
     // A dropped file's path comes from the shell's own drop event (not wired yet): '' means unknown.
     pathOf: (file: File) => (file as File & { path?: string }).path ?? '',
     pickFiles: call('pick-files'),
