@@ -388,6 +388,19 @@ svg.wires { position: absolute; left: 0; top: 0; display: block; pointer-events:
   background: var(--menu-bg); color: var(--text-1); font: var(--small-size) var(--font-ui); cursor: pointer; box-shadow: var(--menu-shadow); }
 #replysel:hover { background: var(--row-active); }
 #replysel[hidden] { display: none; }
+/* Highlights: painted by the engine (CSS Custom Highlight API), so no element is added to the text.
+   A marker yellow, apart from the selection (an accent tint); the text keeps its own color. */
+::highlight(clade-mark) { background-color: rgba(255, 213, 0, 0.38); }
+body.dark ::highlight(clade-mark) { background-color: rgba(255, 200, 0, 0.30); }
+#hlsel { position: fixed; z-index: 30; display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--menu-bg); color: var(--text-1); font: var(--small-size) var(--font-ui); cursor: pointer; box-shadow: var(--menu-shadow); }
+#hlsel:hover { background: var(--row-active); }
+#hlsel[hidden] { display: none; }
+.hlbtn { gap: 4px; }
+.hlbtn span:empty { display: none; }
+.hllist { max-height: 320px; overflow: auto; }
+.hlrow { align-items: flex-start; }
+.hlrow .hltext { white-space: normal; overflow-wrap: anywhere; }
 /* the chat whose claude is working, in the list: three small dots */
 .chatdots { display: inline-flex; gap: 3px; margin-left: 6px; flex-shrink: 0; }
 .chatdots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent-text); animation: dot 1.2s infinite ease-in-out; }

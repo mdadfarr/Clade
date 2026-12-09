@@ -30,6 +30,9 @@ declare const api: {
   stopScreen(pane: string, lines: string[]): void;
   renameChat(id: string, name: string): void;
   deleteChat(id: string): void;
+  highlightAdd(session: string, h: { msg: string; start: number; text: string; quote: string }): void;
+  highlightRemove(session: string, ids: string[]): void;
+  onHighlights(cb: (marks: Record<string, Mark[]>) => void): void;
   edit(pane: string, replyId: string, text: string): void;
   setOptions(pane: string, patch: object): void;
   nextMode(pane: string): void;
@@ -170,6 +173,15 @@ interface ChatRow {
   running?: boolean; // its claude is working now
   panes?: string[]; // panes that show one of its sessions
 }
+/** A highlight (highlights.json, by the chat's root session; shared by all its branches). */
+interface Mark {
+  id: string;
+  msg: string; // uuid of the message it is in (an element with data-hl)
+  start: number; // where its text starts in the message's drawn text (markNodes)
+  text: string;
+  quote: string; // as sent: formulas as TeX
+  created: string;
+}
 interface PaneTitle {
   title: string;
   branchOf: string; // title of the chat this pane was branched from ('' if none)
@@ -205,7 +217,11 @@ interface PaneView {
   screenLines(): string[];
   showReply(reply: string): void;
   replyInView(): string; // the reply the user is reading (id), '' if none
-  quote(shown: HTMLElement, text: string): void;
+  quote(shown: HTMLElement, text: string, max?: number): void;
+  /** Paint this pane's highlights again (after the list or the chat changed). */
+  paintMarks(): void;
+  /** The highlights drawn in this pane now, with their ranges. */
+  markRanges(): { id: string; range: Range }[];
   theme(d: any, theme: 'light' | 'dark'): void;
   termSize(): { cols: number; rows: number };
   /** Before the pane's element is moved: returns what puts its scroll position back afterwards. */
@@ -215,6 +231,62 @@ interface PaneView {
 
 // ---- shell state shared by all panes ----
 const panes = new Map<string, PaneView>();
+
+// ---- highlights: what the page knows of highlights.json, and how a highlight finds its text ----
+let highlightsByChat: Record<string, Mark[]> = {};
+// Text that is not part of a message's own text: buttons and action rows, KaTeX's hidden MathML copy,
+// drawings. Left out of the drawn text, so offsets stay the same however these change.
+const HL_SKIP = 'button, .actions, .katex-mathml, svg, style, script, textarea';
+/** The text nodes of a message, in order: its drawn text is these joined. */
+function markNodes(anchor: Element): Text[] {
+  const out: Text[] = [];
+  const w = document.createTreeWalker(anchor, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => {
+      const skip = n.parentElement?.closest(HL_SKIP);
+      return skip && anchor.contains(skip) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+    },
+  });
+  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
+  return out;
+}
+/** Where a range boundary (container, offset) falls in the drawn text of `nodes`. */
+function offsetIn(nodes: Text[], container: Node, offset: number): number {
+  const at = document.createRange();
+  at.setStart(container, offset);
+  let total = 0;
+  for (const n of nodes) {
+    if (n === container) return total + offset;
+    if (at.comparePoint(n, 0) >= 0) break; // this node starts at or after the boundary
+    total += n.length;
+  }
+  return total;
+}
+/** A range over drawn text [start, end) of `nodes`. */
+function rangeOf(nodes: Text[], start: number, end: number): Range {
+  const r = document.createRange();
+  let pos = 0;
+  let started = false;
+  for (const n of nodes) {
+    const next = pos + n.length;
+    if (!started && start < next) {
+      r.setStart(n, start - pos);
+      started = true;
+    }
+    if (started && end <= next) {
+      r.setEnd(n, end - pos);
+      return r;
+    }
+    pos = next;
+  }
+  const last = nodes[nodes.length - 1];
+  if (last) r.setEnd(last, last.length);
+  return r;
+}
+/** One CSS highlight over every pane's highlighted text: painted by the engine, no element is added. */
+function paintAllMarks(): void {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return;
+  (CSS.highlights as unknown as Map<string, Highlight>).set('clade-mark', new Highlight(...[...panes.values()].flatMap((v) => v.markRanges().map((k) => k.range))));
+}
 let focusId = '';
 /** True while a divider between panes is dragged (workspace.ts): the terminals keep their size until the
  *  drag ends, so claude gets one resize, not one per frame. */
@@ -246,6 +318,7 @@ const STOP_ICON = ['M4.5 4.5h7v7h-7z'];
 const X_ICON = ['m4.5 4.5 7 7M11.5 4.5l-7 7'];
 const CHECK_ICON = ['m3.5 8.5 3 3 6-7'];
 const DOWN_ICON = ['m4 6 4 4 4-4'];
+const HL_ICON = ['M9.6 3.2 12.8 6.4 7.2 12H4v-3.2z', 'M8 4.8l3.2 3.2', 'M3 14.5h10'];
 const PEN_ICON = ['M10.5 3 13 5.5 6 12.5H3.5V10z', 'm9 4.5 2.5 2.5'];
 const TRASH_ICON = ['M3 4.5h10', 'M6.5 4.5V3h3v1.5', 'M4.5 4.5l.7 8.5h5.6l.7-8.5', 'M6.8 7v4M9.2 7v4'];
 const MODE_NAMES: [string, string, string][] = [
@@ -672,9 +745,10 @@ function createPane(id: string): PaneView {
         const box = add(parent, 'div', 'claude');
         if (!drawingBlock(box, item.text, look)) codeBlock(box, item.text, 'svg', look);
       }
-      else if (item.role === 'user') userMessage(item.text, chat.replies?.find((r) => r.id === item.uuid));
+      else if (item.role === 'user') userMessage(item.text, chat.replies?.find((r) => r.id === item.uuid), item.uuid);
       else {
         const box = add(parent, 'div', item.role);
+        if (item.role === 'claude' && item.uuid) box.dataset.hl = item.uuid; // highlights point at this message
         if (item.role === 'claude') renderMarkdown(box, item.text, look);
         else box.textContent = item.text;
       }
@@ -698,6 +772,7 @@ function createPane(id: string): PaneView {
     renderHead();
     railFor = null;
     updateRail();
+    paintMarks();
     // The empty new-chat screen: heading and box in the middle, jellyfish behind (app.css .pane.empty).
     const empty = !chat.items.length && !pending && !isBusy();
     if (empty && fly) endDive();
@@ -752,7 +827,7 @@ function createPane(id: string): PaneView {
   // "Send" makes a new branch without this message and what came after, and sends the new text there
   // (like Retry with other words). Nothing is sent until the user clicks Send or presses Enter. ----
   let editing: { id: string; text: string } | null = null;
-  function userMessage(text: string, r: { id: string; retry: boolean } | undefined): void {
+  function userMessage(text: string, r: { id: string; retry: boolean } | undefined, uuid?: string): void {
     const wrap = add(itemsEl, 'div', 'userwrap');
     if (r && editing?.id === r.id) {
       const box = add(wrap, 'div', 'user editing');
@@ -800,6 +875,7 @@ function createPane(id: string): PaneView {
       return;
     }
     const bubble = add(wrap, 'div', 'user');
+    if (uuid) bubble.dataset.hl = uuid; // highlights point at this message
     // Leading "> " lines (a quote from Reply): drawn as a quote, the way the reply looked; the rest as text.
     const lines = text.split('\n');
     let n = 0;
@@ -1047,7 +1123,7 @@ function createPane(id: string): PaneView {
   let chips: Chip[] = [];
   /** The round button: Send while there is something to send, Stop while Claude works and the box is empty. */
   // Quotes (Reply on a selection): shown above the text box as they look in the chat; sent as "> " lines.
-  let quotes: { shown: HTMLElement; text: string }[] = [];
+  let quotes: { shown: HTMLElement; text: string; max?: number }[] = [];
   function renderQuotes(): void {
     const box = q('.quotebox');
     box.replaceChildren();
@@ -1084,7 +1160,7 @@ function createPane(id: string): PaneView {
     if (isBusy()) return note('Claude is still working in this pane. Send this when it has finished, or press Stop.', 6000);
     const dive = el.classList.contains('empty') && !fly ? measureDive() : null; // before anything is cleared
     // attachments go as paths only; Claude Code reads the files. Quotes go first, as "> " lines.
-    lastSent = (quotes.map((k) => quoteText(k.text)).join('') + buildMessage(input.value, chips)).trim();
+    lastSent = (quotes.map((k) => quoteText(k.text, k.max)).join('') + buildMessage(input.value, chips)).trim();
     quotes = [];
     renderQuotes();
     api.send(id, lastSent);
@@ -1480,7 +1556,7 @@ function createPane(id: string): PaneView {
   };
   function openPicker(kind: string): void {
     if (popFor === kind) return closePopover();
-    const btn = q(kind === 'effort' ? '.effortbtn' : kind === 'model' ? '.modelbtn' : kind === 'skills' ? '.skillsbtn' : '.modebtn');
+    const btn = q(kind === 'effort' ? '.effortbtn' : kind === 'model' ? '.modelbtn' : kind === 'skills' ? '.skillsbtn' : kind === 'highlights' ? '.hlbtn' : '.modebtn');
     if (btn.getAttribute('aria-disabled') === 'true') return note(btn.title, 5000);
     closePopover();
     popFor = kind;
@@ -1510,6 +1586,8 @@ function createPane(id: string): PaneView {
         pick({ model: other.value.trim() })();
       });
       add(popover, 'div', 'popnote').textContent = (chat.model ? `The last reply was written by ${chat.model}. ` : '') + 'Changing the model restarts Claude Code on this chat; other panes take it when they next start.';
+    } else if (kind === 'highlights') {
+      drawMarks();
     } else {
       add(popover, 'div', 'poptitle').textContent = 'Skills';
       add(popover, 'div', 'popnote').textContent = 'Loading…';
@@ -1548,6 +1626,83 @@ function createPane(id: string): PaneView {
     popItem('Add from a folder…', 'Copies a skill folder (with a SKILL.md) into this project', false, () => void api.skillAdd().then((r) => popFor === 'skills' && drawSkills(r.skills, r.error)));
     add(popover, 'div', 'popnote').textContent = 'On/off is saved for this project only and applies to new chats, or after Claude Code restarts on this one.';
   }
+  // ---- highlights: the chat's list (shared by all its branches), painted where its messages are shown ----
+  let marked: { id: string; range: Range }[] = [];
+  const myMarks = () => (title.chat ? highlightsByChat[title.chat] ?? [] : []);
+  function paintMarks(): void {
+    const anchors = new Map<string, HTMLElement>();
+    for (const a of Array.from(itemsEl.querySelectorAll<HTMLElement>('[data-hl]'))) if (!anchors.has(a.dataset.hl!)) anchors.set(a.dataset.hl!, a);
+    const drawn = new Map<string, { nodes: Text[]; text: string }>();
+    marked = [];
+    for (const m of myMarks()) {
+      const a = anchors.get(m.msg);
+      if (!a) continue; // not in this branch (or not drawn yet)
+      if (!drawn.has(m.msg)) {
+        const nodes = markNodes(a);
+        drawn.set(m.msg, { nodes, text: nodes.map((n) => n.data).join('') });
+      }
+      const d = drawn.get(m.msg)!;
+      const at = findHighlight(d.text, m);
+      if (at) marked.push({ id: m.id, range: rangeOf(d.nodes, at.start, at.end) });
+    }
+    paintAllMarks();
+    renderMarksButton();
+  }
+  function renderMarksButton(): void {
+    const b = q('.hlbtn');
+    const n = myMarks().length;
+    b.replaceChildren();
+    icon(b, HL_ICON, 13, 1.5);
+    add(b, 'span').textContent = n ? String(n) : '';
+    b.title = n ? `Highlights in this chat (${n}): show them, or add them to your message` : 'Highlights: select text in the chat and press Highlight';
+    b.setAttribute('aria-label', `Highlights (${n})`);
+    if (popFor === 'highlights') drawMarks();
+  }
+  function drawMarks(): void {
+    const list = [...myMarks()].sort((a, b) => a.created.localeCompare(b.created));
+    popover.replaceChildren();
+    add(popover, 'div', 'poptitle').textContent = `Highlights in this chat (${list.length})`;
+    if (!list.length) {
+      add(popover, 'div', 'popnote').textContent = 'Select text in a message and press Highlight. Highlights are kept for this chat and all its branches.';
+      return;
+    }
+    const rows = add(popover, 'div', 'hllist');
+    for (const m of list) {
+      const row = add(rows, 'div', 'popitem hlrow');
+      const shown = marked.find((k) => k.id === m.id);
+      const main = add(row, 'span', 'popmain');
+      const t = m.text.replace(/\s+/g, ' ');
+      add(main, 'div', 'hltext').textContent = t.length > 140 ? t.slice(0, 139) + '…' : t;
+      if (!shown) add(main, 'div', 'popdesc').textContent = 'In another branch of this chat';
+      main.title = shown ? 'Show it in the chat' : 'This text is in another branch of this chat. It is still used when you add highlights to a message.';
+      main.addEventListener('click', () => {
+        if (!shown) return;
+        closePopover();
+        const n = shown.range.startContainer;
+        (n instanceof Element ? n : n.parentElement)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      const x = add(row, 'button', 'quotex');
+      x.setAttribute('aria-label', 'Remove this highlight');
+      x.title = 'Remove this highlight';
+      icon(x, ['M4 4l8 8', 'M12 4l-8 8'], 12, 1.6);
+      x.addEventListener('click', () => api.highlightRemove(chat.session || title.chat, [m.id]));
+    }
+    popItem('Add all to message', 'Puts every highlight in the message box as one quote. Then ask, for example, for a cheat sheet.', false, () => {
+      closePopover();
+      addMarksToMessage();
+    });
+  }
+  function addMarksToMessage(): void {
+    const text = highlightsQuote(myMarks());
+    if (!text) return;
+    const shown = document.createElement('div');
+    renderMarkdown(shown, text, look);
+    quotes.push({ shown, text, max: HIGHLIGHTS_QUOTE_MAX });
+    renderQuotes();
+    input.focus();
+  }
+  q('.hlbtn').addEventListener('click', () => openPicker('highlights'));
+
   /** Button labels: what is in force now (read back from Claude Code where it can be). */
   function renderControls(): void {
     const why = isBusy() ? 'Disabled while Claude is working' : '';
@@ -1679,9 +1834,13 @@ function createPane(id: string): PaneView {
       renderControls();
     },
     setTitle(t) {
+      const again = t.chat !== title.chat;
       title = t;
       renderHead();
+      if (again) paintMarks(); // the chat's highlight list is found by its root
     },
+    paintMarks,
+    markRanges: () => marked,
     render: renderChat,
     refit,
     focusInput: () => input.focus(),
@@ -1704,8 +1863,8 @@ function createPane(id: string): PaneView {
       scrollUntil = Date.now() + 15000;
       scrollToReply();
     },
-    quote(shown, text) {
-      quotes.push({ shown, text });
+    quote(shown, text, max) {
+      quotes.push({ shown, text, max });
       renderQuotes();
       input.focus();
     },
@@ -3124,20 +3283,143 @@ replyBtn.addEventListener('click', () => {
   const sel = getSelection();
   if (!replyText || !replyPane || !sel?.rangeCount) return;
   const v = replyPane;
-  const range = sel.getRangeAt(0).cloneRange();
-  // A selection that starts or ends inside a formula takes the whole formula (half a KaTeX tree is noise).
+  const shown = shownOf(wholeFormulas(sel.getRangeAt(0).cloneRange()));
+  sel.removeAllRanges();
+  replyBtn.hidden = true;
+  hlBtn.hidden = true;
+  v.quote(shown, quoteSource(shown) || replyText);
+});
+/** A selection that starts or ends inside a formula takes the whole formula (half a KaTeX tree is noise). */
+function wholeFormulas(range: Range): Range {
   const mathOf = (n: Node) => (n instanceof Element ? n : n.parentElement)?.closest('.katex-display, .katex');
   const m1 = mathOf(range.startContainer);
   const m2 = mathOf(range.endContainer);
   if (m1) range.setStartBefore(m1);
   if (m2) range.setEndAfter(m2);
+  return range;
+}
+/** A copy of the range's drawn nodes (colors, math, code as on screen), without ids and buttons. */
+function shownOf(range: Range): HTMLElement {
   const shown = document.createElement('div');
-  shown.appendChild(range.cloneContents()); // the app's own drawn nodes: colors, math, code as on screen
+  shown.appendChild(range.cloneContents());
   shown.querySelectorAll('[id]').forEach((n) => n.removeAttribute('id'));
   shown.querySelectorAll('button, .actions, .preview').forEach((n) => n.remove());
+  return shown;
+}
+
+// ---- highlight a selection: a Highlight button beside Reply saves the selected text for this chat (all
+// its branches). A click on highlighted text offers to remove it. The list is under the message box. ----
+const hlBtn = document.createElement('button');
+hlBtn.id = 'hlsel';
+hlBtn.hidden = true;
+document.body.appendChild(hlBtn);
+let hlRemove: { pane: PaneView; ids: string[] } | null = null; // the button removes these (else it adds the selection)
+function hlLabel(text: string, tip: string): void {
+  hlBtn.replaceChildren();
+  icon(hlBtn, HL_ICON, 13, 1.5);
+  add(hlBtn, 'span').textContent = text;
+  hlBtn.title = tip;
+}
+/** The parts of a range that are in messages: one per message it touches, with offsets in its drawn text. */
+function marksIn(items: Element, range: Range): { msg: string; start: number; text: string; quote: string }[] {
+  const out: { msg: string; start: number; text: string; quote: string }[] = [];
+  for (const a of Array.from(items.querySelectorAll<HTMLElement>('[data-hl]'))) {
+    if (!range.intersectsNode(a)) continue;
+    const piece = document.createRange();
+    if (a.contains(range.startContainer)) piece.setStart(range.startContainer, range.startOffset);
+    else piece.setStart(a, 0);
+    if (a.contains(range.endContainer)) piece.setEnd(range.endContainer, range.endOffset);
+    else piece.setEnd(a, a.childNodes.length);
+    const nodes = markNodes(a);
+    const drawn = nodes.map((n) => n.data).join('');
+    const s = offsetIn(nodes, piece.startContainer, piece.startOffset);
+    const e = offsetIn(nodes, piece.endContainer, piece.endOffset);
+    const raw = drawn.slice(s, Math.max(s, e));
+    const text = raw.trim().slice(0, 4000);
+    if (!text) continue;
+    const shown = shownOf(piece);
+    out.push({ msg: a.dataset.hl!, start: s + raw.length - raw.trimStart().length, text, quote: (quoteSource(shown) || text).slice(0, 8000) });
+  }
+  return out;
+}
+/** Beside the Reply button (same row), or on its own at `x, y`. */
+function placeHl(x: number, y: number, box: DOMRect): void {
+  hlBtn.hidden = false;
+  const w = hlBtn.offsetWidth || 90;
+  hlBtn.style.left = `${Math.max(box.left + 4, Math.min(x, box.right - w - 4))}px`;
+  hlBtn.style.top = `${y}px`;
+}
+function placeHlBesideReply(): void {
+  if (hlRemove) return;
+  const pe = replyBtn.hidden || !replyPane ? null : replyPane.el.querySelector('.messages');
+  const sel = getSelection();
+  const items = pe?.querySelector('.items');
+  if (!pe || !items || !sel?.rangeCount || !marksIn(items, sel.getRangeAt(0)).length) {
+    hlBtn.hidden = true;
+    return;
+  }
+  hlLabel('Highlight', 'Highlight this text. Highlights are kept for this chat and all its branches.');
+  hlBtn.hidden = false;
+  const box = pe.getBoundingClientRect();
+  const r = replyBtn.getBoundingClientRect();
+  const w = hlBtn.offsetWidth || 90;
+  // left of Reply; if there is no room there, right of it
+  const x = r.left - w - 6 >= box.left + 4 ? r.left - w - 6 : r.right + 6;
+  placeHl(x, r.top, box);
+}
+document.addEventListener('selectionchange', () => requestAnimationFrame(placeHlBesideReply));
+document.addEventListener('scroll', () => {
+  if (hlRemove) {
+    hlRemove = null;
+    hlBtn.hidden = true;
+  } else if (!hlBtn.hidden) placeHlBesideReply();
+}, true);
+hlBtn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection while clicking
+hlBtn.addEventListener('click', () => {
+  if (hlRemove) {
+    const { pane, ids } = hlRemove;
+    hlRemove = null;
+    hlBtn.hidden = true;
+    api.highlightRemove(pane.chat.session || pane.title.chat, ids);
+    return;
+  }
+  const sel = getSelection();
+  const v = replyPane;
+  const items = v?.el.querySelector('.items');
+  if (!v || !items || !sel?.rangeCount) return;
+  const marks = marksIn(items, wholeFormulas(sel.getRangeAt(0).cloneRange()));
   sel.removeAllRanges();
   replyBtn.hidden = true;
-  v.quote(shown, quoteSource(shown) || replyText);
+  hlBtn.hidden = true;
+  for (const m of marks) api.highlightAdd(v.chat.session || v.title.chat, m);
+});
+// A click (not a drag) on highlighted text: the button offers to remove that highlight.
+document.addEventListener('pointerdown', (e) => {
+  if (hlRemove && e.target !== hlBtn && !hlBtn.contains(e.target as Node)) {
+    hlRemove = null;
+    hlBtn.hidden = true;
+  }
+});
+document.addEventListener('click', (e) => {
+  if (e.button !== 0 || !(e.target instanceof Element) || e.target.closest('button, a, input, textarea')) return;
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed) return;
+  const pe = e.target.closest('.pane') as HTMLElement | null;
+  const v = pe && panes.get(pe.dataset.pane ?? '');
+  if (!v || !e.target.closest('.items [data-hl]')) return;
+  const caret = document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  if (!caret) return;
+  const hit = v.markRanges().filter((k) => k.range.isPointInRange(caret.startContainer, caret.startOffset) && k.range.toString().length > 0);
+  // the caret lands between two characters: the point must be inside the painted text, not just at its edge
+  const inside = hit.filter((k) => !(k.range.endContainer === caret.startContainer && k.range.endOffset === caret.startOffset));
+  if (!inside.length) return;
+  hlRemove = { pane: v, ids: inside.map((k) => k.id) };
+  hlLabel('Remove highlight', 'Remove this highlight from this chat (all its branches)');
+  placeHl(e.clientX - (hlBtn.offsetWidth || 130) / 2, e.clientY + 14, (v.el.querySelector('.messages') as HTMLElement).getBoundingClientRect());
+});
+api.onHighlights((m) => {
+  highlightsByChat = m && typeof m === 'object' ? m : {};
+  for (const v of panes.values()) v.paintMarks();
 });
 /** The text that is sent for a quote: formulas as their TeX between $ signs (KaTeX keeps the source in
  *  its MathML annotation), everything else as the text on screen, with its line breaks. */
