@@ -29,6 +29,7 @@ declare const api: {
   stop(pane: string): void;
   stopScreen(pane: string, lines: string[]): void;
   renameChat(id: string, name: string): void;
+  deleteChat(id: string): void;
   edit(pane: string, replyId: string, text: string): void;
   setOptions(pane: string, patch: object): void;
   nextMode(pane: string): void;
@@ -2771,6 +2772,39 @@ window.addEventListener('keydown', (e) => {
 // ---- chat list: one line per chat. A chat is a root session with all its branches. ----
 let chats: ChatRow[] = [];
 let renaming = ''; // id of the chat whose name is being edited (the list waits to redraw)
+let deleting = ''; // id of the chat whose "Delete?" question is showing (the list waits to redraw)
+/** Ask in place of the row; only the Delete button deletes. Esc, Cancel or a click elsewhere keeps the chat. */
+function confirmDelete(row: HTMLElement, c: ChatRow): void {
+  deleting = c.id;
+  const box = document.createElement('div');
+  box.className = 'chatrow confirming';
+  const q = add(box, 'span', 'delq');
+  q.textContent = c.branches ? `Delete this chat and its ${c.branches} ${c.branches === 1 ? 'branch' : 'branches'}?` : 'Delete this chat?';
+  q.title = `${c.title}\nIts session files go to the Trash.`;
+  const no = add(box, 'button', 'delbtn') as HTMLButtonElement;
+  no.textContent = 'Cancel';
+  const yes = add(box, 'button', 'delbtn danger') as HTMLButtonElement;
+  yes.textContent = 'Delete';
+  row.replaceWith(box);
+  yes.focus();
+  let done = false;
+  const finish = (del: boolean) => {
+    if (done) return;
+    done = true;
+    deleting = '';
+    window.removeEventListener('pointerdown', away, true);
+    if (del) api.deleteChat(c.id);
+    renderChats();
+  };
+  const away = (e: PointerEvent) => e.target instanceof Node && !box.contains(e.target) && finish(false);
+  window.addEventListener('pointerdown', away, true);
+  yes.addEventListener('click', () => finish(true));
+  no.addEventListener('click', () => finish(false));
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') finish(false);
+    e.stopPropagation();
+  });
+}
 /** Edit a name in place of `el`. Enter or leaving the box saves, Esc cancels, empty goes back to its own
  *  title. `rid` is the session the name is for (a chat's root, or a pane's own session). */
 function renameIn(el: HTMLElement, rid: string, name: string, inPlace = false): void {
@@ -2831,7 +2865,7 @@ const GROUP_ICONS: Record<string, string[]> = {
 const GROUP_WORDS: Record<string, string> = { 'Previous 7 days': 'This week' };
 let findText = '';
 function renderChats(): void {
-  if (renaming || dragChat) return; // a drag keeps its row (redrawn when the drag ends)
+  if (renaming || deleting || dragChat) return; // a drag keeps its row (redrawn when the drag ends)
   const box = byId('chats');
   box.replaceChildren();
   const q = findText.trim().toLowerCase();
