@@ -898,6 +898,8 @@ app.whenReady().then(async () => {
       {
         label: 'Chat',
         submenu: [
+          { label: 'Find in Chat…', accelerator: 'Cmd+F', click: shortcut('find') },
+          { type: 'separator' },
           { label: 'Attach Files…', accelerator: 'Cmd+U', click: shortcut('attach') },
           { label: 'Mode…', accelerator: 'Cmd+Shift+P', click: shortcut('mode') },
           { label: 'Thinking…', accelerator: 'Cmd+Shift+E', click: shortcut('effort') },

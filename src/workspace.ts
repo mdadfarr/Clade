@@ -422,6 +422,7 @@ api.onShortcut((name) => {
   const v = fp();
   if (name === 'settings') return openSettings(byId('settings').hidden);
   if (name === 'attach') return v?.pickFiles();
+  if (name === 'find') return v?.openFind();
   if (['mode', 'effort', 'model', 'skills'].includes(name)) return v?.openPicker(name);
   if (name === 'pane-new') addPane((root, pid) => Lay.appendRoot(root, pid, 'right'));
   else if (name === 'pane-split-right') splitPane(v, 'right');
