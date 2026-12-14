@@ -222,6 +222,10 @@ interface PaneView {
   paintMarks(): void;
   /** The highlights drawn in this pane now, with their ranges. */
   markRanges(): { id: string; range: Range }[];
+  /** Show the find bar (Cmd+F) with the selection or the last search in it. */
+  openFind(): void;
+  /** Where this pane's find bar finds its text now: every match, and the current one. */
+  findRanges(): { all: Range[]; now: Range | null };
   theme(d: any, theme: 'light' | 'dark'): void;
   termSize(): { cols: number; rows: number };
   /** Before the pane's element is moved: returns what puts its scroll position back afterwards. */
@@ -286,6 +290,18 @@ function rangeOf(nodes: Text[], start: number, end: number): Range {
 function paintAllMarks(): void {
   if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return;
   (CSS.highlights as unknown as Map<string, Highlight>).set('clade-mark', new Highlight(...[...panes.values()].flatMap((v) => v.markRanges().map((k) => k.range))));
+}
+/** Find in chat: every pane's matches in one CSS highlight, the current ones in a second drawn above it. */
+function paintAllFinds(): void {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS) || typeof Highlight === 'undefined') return;
+  const hl = CSS.highlights as unknown as Map<string, Highlight>;
+  const found = [...panes.values()].map((v) => v.findRanges());
+  const all = new Highlight(...found.flatMap((f) => f.all));
+  const now = new Highlight(...found.flatMap((f) => (f.now ? [f.now] : [])));
+  all.priority = 1; // over highlights
+  now.priority = 2;
+  hl.set('clade-find', all);
+  hl.set('clade-find-now', now);
 }
 let focusId = '';
 /** True while a divider between panes is dragged (workspace.ts): the terminals keep their size until the
@@ -773,6 +789,7 @@ function createPane(id: string): PaneView {
     railFor = null;
     updateRail();
     paintMarks();
+    if (!findBar.hidden) runFind(true);
     // The empty new-chat screen: heading and box in the middle, jellyfish behind (app.css .pane.empty).
     const empty = !chat.items.length && !pending && !isBusy();
     if (empty && fly) endDive();
@@ -1626,6 +1643,101 @@ function createPane(id: string): PaneView {
     popItem('Add from a folder…', 'Copies a skill folder (with a SKILL.md) into this project', false, () => void api.skillAdd().then((r) => popFor === 'skills' && drawSkills(r.skills, r.error)));
     add(popover, 'div', 'popnote').textContent = 'On/off is saved for this project only and applies to new chats, or after Claude Code restarts on this one.';
   }
+  // ---- find in this chat (Cmd+F): every copy of the text in the messages as drawn (folded parts and
+  // buttons left out), painted by the engine, so the messages are not changed. Found again on each redraw. ----
+  const findBar = q('.findbar');
+  const findIn = q<HTMLInputElement>('.findin');
+  const findCount = q('.findcount');
+  const FIND_MAX = 1000;
+  let found: Range[] = [];
+  let foundAt = -1;
+  /** Search again. keep: stay at the same match number (the chat was redrawn); else start at the
+   *  first match in view or below it. */
+  function runFind(keep: boolean): void {
+    const query = findBar.hidden ? '' : findIn.value;
+    const was = foundAt;
+    found = [];
+    if (query.trim()) {
+      const shown = new Map<Element, boolean>();
+      const visible = (n: Text) => {
+        const p = n.parentElement;
+        if (!p) return false;
+        if (!shown.has(p)) shown.set(p, p.checkVisibility());
+        return shown.get(p)!;
+      };
+      for (const block of Array.from(itemsEl.children)) {
+        if (found.length >= FIND_MAX) break;
+        const nodes = markNodes(block).filter(visible);
+        const text = nodes.map((n) => n.data).join('');
+        for (const m of findMatches(text, query, FIND_MAX - found.length)) found.push(rangeOf(nodes, m.start, m.end));
+      }
+    }
+    if (!found.length) foundAt = -1;
+    else if (keep && was >= 0) foundAt = Math.min(was, found.length - 1);
+    else {
+      const top = messages.getBoundingClientRect().top;
+      const i = found.findIndex((r) => r.getBoundingClientRect().bottom >= top);
+      foundAt = i < 0 ? 0 : i;
+    }
+    drawFind(query);
+    if (!keep && foundAt >= 0) showFound();
+  }
+  function drawFind(query = findIn.value): void {
+    const n = found.length;
+    findCount.textContent = !query.trim() ? '' : n ? `${foundAt + 1} of ${n}${n >= FIND_MAX ? '+' : ''}` : 'No results';
+    findCount.classList.toggle('none', !!query.trim() && !n);
+    el.querySelectorAll<HTMLButtonElement>('.findprev, .findnext').forEach((b) => (b.disabled = n < 2));
+    paintAllFinds();
+  }
+  /** Scroll the current match into the middle of the chat if it is not well in view. */
+  function showFound(): void {
+    const r = found[foundAt]?.getBoundingClientRect();
+    if (!r) return;
+    const box = messages.getBoundingClientRect();
+    if (r.top >= box.top + 40 && r.bottom <= box.bottom - 40) return;
+    stick = false;
+    messages.scrollTop += r.top - box.top - box.height / 2 + r.height / 2;
+  }
+  function stepFind(d: number): void {
+    if (!found.length) return;
+    foundAt = (foundAt + d + found.length) % found.length;
+    drawFind();
+    showFound();
+  }
+  function openFind(): void {
+    const sel = window.getSelection();
+    const picked = sel && !sel.isCollapsed && sel.anchorNode && itemsEl.contains(sel.anchorNode) ? sel.toString().trim() : '';
+    const again = findBar.hidden || (!!picked && picked !== findIn.value);
+    if (picked && !picked.includes('\n') && picked.length <= 200) findIn.value = picked;
+    findBar.hidden = false;
+    findIn.focus();
+    findIn.select();
+    if (again) runFind(false);
+  }
+  function closeFind(): void {
+    findBar.hidden = true;
+    runFind(true);
+    input.focus();
+  }
+  findIn.addEventListener('input', () => runFind(false));
+  findIn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      stepFind(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeFind();
+    }
+  });
+  q('.findprev').addEventListener('click', () => stepFind(-1));
+  q('.findnext').addEventListener('click', () => stepFind(1));
+  q('.findclose').addEventListener('click', closeFind);
+  // Folding a map or table part shows or hides text without a redraw: find again once it is drawn.
+  itemsEl.addEventListener('click', () => {
+    if (!findBar.hidden && findIn.value.trim()) requestAnimationFrame(() => runFind(true));
+  });
+
   // ---- highlights: the chat's list (shared by all its branches), painted where its messages are shown ----
   let marked: { id: string; range: Range }[] = [];
   const myMarks = () => (title.chat ? highlightsByChat[title.chat] ?? [] : []);
@@ -1841,6 +1953,8 @@ function createPane(id: string): PaneView {
     },
     paintMarks,
     markRanges: () => marked,
+    openFind,
+    findRanges: () => ({ all: found, now: found[foundAt] ?? null }),
     render: renderChat,
     refit,
     focusInput: () => input.focus(),
@@ -1893,6 +2007,8 @@ function createPane(id: string): PaneView {
       clearTimeout(noteTimer);
       term.dispose();
       el.remove();
+      found = [];
+      queueMicrotask(paintAllFinds); // after the workspace has let go of this pane
     },
   };
   if (designNow) view.theme(designNow, themeNow);
