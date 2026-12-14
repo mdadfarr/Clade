@@ -392,6 +392,21 @@ svg.wires { position: absolute; left: 0; top: 0; display: block; pointer-events:
    A marker yellow, apart from the selection (an accent tint); the text keeps its own color. */
 ::highlight(clade-mark) { background-color: rgba(255, 213, 0, 0.38); }
 body.dark ::highlight(clade-mark) { background-color: rgba(255, 200, 0, 0.30); }
+/* Find in chat (Cmd+F): a bar at the top right of the chat area; matches painted by the engine like
+   highlights. Every match a light accent tint, underlined (selection is a tint too), the current one solid accent. */
+.findbar { position: absolute; top: 8px; right: 16px; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 10px;
+  border: 1px solid var(--border); border-radius: var(--r-small); background: var(--menu-bg); box-shadow: var(--menu-shadow); font: var(--small-size) var(--font-ui); }
+.findbar[hidden] { display: none; }
+.msgwrap:has(> .findbar:not([hidden])) > .rail { top: 52px; } /* the headings list moves down under the find bar */
+.findin { width: 180px; min-width: 0; padding: 3px 0; border: 0; outline: none; background: none; color: var(--text-1); font: var(--ui-size) var(--font-ui); }
+.findin::placeholder { color: var(--text-3); }
+.findcount { min-width: 56px; padding: 0 6px; color: var(--text-2); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.findcount.none { color: var(--t-bad); }
+.findbtn { display: flex; padding: 5px; border: 0; border-radius: 6px; background: none; color: var(--text-2); cursor: pointer; }
+.findbtn:hover { background: var(--row-hover); color: var(--text-1); }
+.findbtn:disabled { opacity: 0.4; cursor: default; background: none; }
+::highlight(clade-find) { background-color: color-mix(in srgb, var(--accent) 18%, transparent); text-decoration: underline 2px var(--accent-text); text-underline-offset: 3px; }
+::highlight(clade-find-now) { background-color: var(--accent); color: var(--on-accent); }
 #hlsel { position: fixed; z-index: 30; display: flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--menu-bg); color: var(--text-1); font: var(--small-size) var(--font-ui); cursor: pointer; box-shadow: var(--menu-shadow); }
 #hlsel:hover { background: var(--row-active); }

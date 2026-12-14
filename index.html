@@ -120,6 +120,19 @@
             <div class="working" hidden><span class="dots"><i></i><i></i><i></i></span><span>Claude is working. If nothing happens, press Cmd+J to see the terminal.</span></div>
           </div>
           <div class="rail" hidden></div>
+          <div class="findbar" role="search" hidden>
+            <input class="findin" type="text" placeholder="Find in chat" aria-label="Find in this chat" spellcheck="false" autocomplete="off">
+            <span class="findcount" aria-live="polite"></span>
+            <button class="findbtn findprev" title="Previous (Shift+Enter)" aria-label="Previous match">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 10 4-4 4 4"/></svg>
+            </button>
+            <button class="findbtn findnext" title="Next (Enter)" aria-label="Next match">
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m4 6 4 4 4-4"/></svg>
+            </button>
+            <button class="findbtn findclose" title="Close (Esc)" aria-label="Close find">
+              <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="m4 4 8 8M12 4l-8 8"/></svg>
+            </button>
+          </div>
         </div>
         <div class="cardswrap"><div class="cards"></div></div>
         <div class="composerwrap">
