@@ -458,6 +458,20 @@ function findHighlight(drawn: string, h: { start: number; text: string }): { sta
   return best < 0 ? null : { start: best, end: best + h.text.length };
 }
 
+/** Find in a chat (Cmd+F): where `query` occurs in `text`, ignoring case, as [start, end) pairs in
+ *  `text`. Copies do not overlap. At most `max` of them. Blank query: none. */
+function findMatches(text: string, query: string, max = 1000): { start: number; end: number }[] {
+  if (!query.trim() || !text) return [];
+  // toLowerCase keeps the length for nearly all text; where it does not (İ), match case as it is.
+  const lower = text.toLowerCase();
+  const fold = lower.length === text.length;
+  const hay = fold ? lower : text;
+  const needle = fold ? query.toLowerCase() : query;
+  const out: { start: number; end: number }[] = [];
+  for (let i = hay.indexOf(needle); i >= 0 && out.length < max; i = hay.indexOf(needle, i + needle.length)) out.push({ start: i, end: i + needle.length });
+  return out;
+}
+
 /** Quotes sent before Reply kept TeX hold selection.toString() of KaTeX: each MathML symbol on its own
  *  line (𝑀, ℎ, ...), then the drawn copy (M h, or one line). Folds each such run back into its line,
  *  once: "square.\n𝑀\nℎ\nMh applies" -> "square. Mh applies". Other text is returned as it is. */
@@ -499,4 +513,4 @@ function repairMathDump(text: string): string {
 }
 
 if (typeof module !== 'undefined')
-  module.exports = { mapTree, mapVisible, mapIndentStep, parseMem, memTarget, memCells, parseTimeline, parseCompare, parseFlow, TONE_NAMES, SIZE_NAMES, FX_NAMES, tagKind, parseFxHeading, stripTags, parseMap, normHeading, findHeading, tableCells, parseTable, calloutOf, CALLOUTS, toolNames, sendsOnKey, quoteText, repairMathDump, highlightsQuote, findHighlight, HIGHLIGHTS_QUOTE_MAX };
+  module.exports = { mapTree, mapVisible, mapIndentStep, parseMem, memTarget, memCells, parseTimeline, parseCompare, parseFlow, TONE_NAMES, SIZE_NAMES, FX_NAMES, tagKind, parseFxHeading, stripTags, parseMap, normHeading, findHeading, tableCells, parseTable, calloutOf, CALLOUTS, toolNames, sendsOnKey, quoteText, repairMathDump, highlightsQuote, findHighlight, findMatches, HIGHLIGHTS_QUOTE_MAX };

@@ -192,3 +192,13 @@ test('old quotes with KaTeX symbols one per line are folded back into their line
   // ordinary quotes are untouched, short lines and blank lines included
   assert.strictEqual(M.repairMathDump('Yes\n\nNo\nok then'), 'Yes\n\nNo\nok then');
 });
+
+test('findMatches: every copy, any case, no overlaps, capped; blank finds nothing', () => {
+  assert.deepStrictEqual(M.findMatches('Chain rule, chain RULE', 'chain rule'), [{ start: 0, end: 10 }, { start: 12, end: 22 }]);
+  assert.deepStrictEqual(M.findMatches('aaaa', 'aa'), [{ start: 0, end: 2 }, { start: 2, end: 4 }]);
+  assert.deepStrictEqual(M.findMatches('abc', '  '), []);
+  assert.deepStrictEqual(M.findMatches('', 'a'), []);
+  assert.deepStrictEqual(M.findMatches('x x x x', 'x', 2), [{ start: 0, end: 1 }, { start: 2, end: 3 }]);
+  // a letter whose lower case is longer: offsets still point into the text as drawn
+  assert.deepStrictEqual(M.findMatches('İstanbul Ankara', 'Ankara'), [{ start: 9, end: 15 }]);
+});
