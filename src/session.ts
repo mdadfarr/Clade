@@ -7,6 +7,7 @@ export interface ChatItem {
   uuid?: string; // uuid of the session line this message came from
   reply?: number; // index into Chat.replies for Claude's side of an exchange
   paths?: string[]; // tool lines: the files that Write/Edit calls named (the app shows artifact cards for some)
+  mentions?: string[]; // tool lines: artifacts/… paths named in Bash commands (cards only for files that exist)
 }
 
 /** Everything between one real user message and the next. */
@@ -33,6 +34,8 @@ export interface Chat {
   created: string | null; // timestamp of the first message
   title: string; // a name given with Claude Code's own /rename ('' if none)
 }
+
+import { artifactPathsIn } from './artifacts';
 
 const CHAINED = ['user', 'assistant', 'system', 'attachment'];
 const WRITERS = ['Write', 'Edit', 'MultiEdit'];
@@ -142,6 +145,8 @@ export function parseSession(text: string, stopUuid?: string): Chat {
           if (last?.role === 'tool' && last.text.startsWith('Tools: ')) last.text += ', ' + tools.join(', ');
           else items.push((last = { role: 'tool', text: 'Tools: ' + tools.join(', '), reply }));
           if (paths.length) last.paths = [...(last.paths ?? []), ...paths];
+          const mentions = uses.filter((b) => b.name === 'Bash' && typeof b.input?.command === 'string').flatMap((b) => artifactPathsIn(b.input.command));
+          if (mentions.length) last.mentions = [...(last.mentions ?? []), ...mentions];
         }
         const stop = d.message?.stop_reason;
         chat.working = stop ? stop === 'tool_use' : tools.length > 0 || !raw;

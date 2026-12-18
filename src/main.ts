@@ -339,11 +339,17 @@ function pollRunner(r: Runner): void {
     }
     // A reply that wrote a file into artifacts/ gets a card for it (once per reply and artifact). An .svg
     // there is a drawing: its text goes into the chat and is drawn in the reply, not in the panel.
+    // Written with Write/Edit, or named in a Bash command (`cat > artifacts/x.html`, a script): those
+    // only when the file is there, so a command that merely names a missing file adds nothing.
     const items: ChatItem[] = [];
     const carded = new Set<string>();
-    for (const { paths, ...item } of shown?.items ?? []) {
+    for (const { paths, mentions, ...item } of shown?.items ?? []) {
       items.push(item);
-      for (const p of paths ?? []) {
+      const named = (mentions ?? []).filter((p) => {
+        const n = artifactName(p, folder);
+        return !!n && fs.existsSync(path.join(folder, 'artifacts', n));
+      });
+      for (const p of [...(paths ?? []), ...named]) {
         const name = artifactName(p, folder);
         if (!name || carded.has(`${item.reply}:${name}`)) continue;
         carded.add(`${item.reply}:${name}`);
