@@ -738,6 +738,9 @@ function createPane(id: string): PaneView {
   function renderChat(): void {
     const keep = stick;
     const top = messages.scrollTop; // emptying the list scrolls it to the top: put it back after
+    // The edit box is drawn anew like the rest: if the user is typing in it, keep the caret where it was.
+    const ed = itemsEl.querySelector<HTMLTextAreaElement>('.editbox');
+    const caret = ed && document.activeElement === ed ? { start: ed.selectionStart, end: ed.selectionEnd, dir: ed.selectionDirection } : null;
     itemsEl.replaceChildren();
     // Claude's side of each exchange goes in one .reply box, with the action row under its last item.
     const groups = new Map<number, HTMLElement>();
@@ -774,6 +777,11 @@ function createPane(id: string): PaneView {
       }
     });
     if (pending) userMessage(pending.text, undefined);
+    const ed2 = caret && itemsEl.querySelector<HTMLTextAreaElement>('.editbox');
+    if (ed2) {
+      ed2.focus({ preventScroll: true });
+      ed2.setSelectionRange(caret.start, caret.end, caret.dir);
+    }
     workingEl.hidden = !isBusy();
     workingEl.lastElementChild!.textContent = 'Claude is working. If nothing happens, press Cmd+J to see the terminal.';
     renderControls();
@@ -843,7 +851,7 @@ function createPane(id: string): PaneView {
   // ---- a message of the user's: the bubble, and Edit under it on hover. Edit opens the text in place;
   // "Send" makes a new branch without this message and what came after, and sends the new text there
   // (like Retry with other words). Nothing is sent until the user clicks Send or presses Enter. ----
-  let editing: { id: string; text: string } | null = null;
+  let editing: { id: string; text: string; focus: boolean } | null = null;
   function userMessage(text: string, r: { id: string; retry: boolean } | undefined, uuid?: string): void {
     const wrap = add(itemsEl, 'div', 'userwrap');
     if (r && editing?.id === r.id) {
@@ -885,9 +893,13 @@ function createPane(id: string): PaneView {
       cancel.addEventListener('click', stop);
       send.addEventListener('click', go);
       check();
+      const first = editing.focus; // focus it only when it opens, not on every redraw
+      editing.focus = false;
       requestAnimationFrame(() => {
         grow();
-        area.focus();
+        if (!first || !area.isConnected) return;
+        area.focus({ preventScroll: true });
+        area.setSelectionRange(area.value.length, area.value.length);
       });
       return;
     }
@@ -902,11 +914,17 @@ function createPane(id: string): PaneView {
       renderMarkdown(add(bubble, 'div', 'userquote claude'), quoted, look);
       bubble.appendChild(document.createTextNode(lines.slice(n).join('\n').replace(/^\n+/, '')));
     } else bubble.textContent = text;
-    if (!r) return;
     const row = add(wrap, 'div', 'actions useracts');
+    // Copy gives the message exactly as sent (quote lines too). It changes nothing, so it works while Claude is working.
+    iconButton(row, 'copy', 'Copy', '', (b) => {
+      api.copy(text);
+      b.title = 'Copied';
+      b.classList.add('done');
+    }, () => false);
+    if (!r) return;
     const off = isBusy() ? 'Disabled while Claude is working' : r.retry ? '' : 'Editing is not possible here';
     iconButton(row, 'edit', 'Edit this message and send it again (in a new branch)', off, () => {
-      editing = { id: r.id, text };
+      editing = { id: r.id, text, focus: true };
       renderChat();
     }, isBusy);
   }
@@ -1937,8 +1955,12 @@ function createPane(id: string): PaneView {
     },
     note,
     setGraph(g) {
+      // The main process sends every pane's graph whenever any session file changes (so ~3 times a second
+      // while another pane's Claude writes). Redraw only when this pane's graph changed: a redraw drops
+      // the edit box's focus, a click in progress and the text selection.
+      const same = JSON.stringify(g) === JSON.stringify(graph);
       graph = g;
-      renderChat(); // the version switchers under replies come from the graph
+      if (!same) renderChat(); // the version switchers under replies come from the graph
     },
     setModes(m, e) {
       modeNow = m;
