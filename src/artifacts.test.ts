@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import { ALLOW_RULES, ARTIFACT_NAME, artifactName, CSP, mergeAllow, nextVersion, resolveUrl, svgPage, urlFor, versionNumbers, versionPath, versionsToPrune } from './artifacts';
+import { ALLOW_RULES, ARTIFACT_NAME, artifactName, artifactPathsIn, CSP, mergeAllow, nextVersion, resolveUrl, svgPage, urlFor, versionNumbers, versionPath, versionsToPrune } from './artifacts';
 
 test('artifacts: names', () => {
   for (const ok of ['a.html', 'loan-calculator.html', 'Chart_2.svg', 'notes.md', 'x'.repeat(60) + '.md']) assert.ok(ARTIFACT_NAME.test(ok), ok);
@@ -14,6 +14,17 @@ test('artifacts: which tool paths count', () => {
   assert.strictEqual(artifactName('/p/proj/artifacts/../artifacts/a.md', f), 'a.md');
   for (const p of ['/p/proj/a.html', '/p/proj/artifacts/sub/a.html', '/p/other/artifacts/a.html', '/p/proj/artifacts/../a.html', '/p/proj/artifacts/a.txt', '/p/proj/artifacts/.versions/a.html/1.html'])
     assert.strictEqual(artifactName(p, f), null, p);
+});
+
+test('artifacts: paths named in a shell command', () => {
+  const f = '/p/proj';
+  const names = (c: string) => artifactPathsIn(c).map((p) => artifactName(p, f));
+  assert.deepStrictEqual(names("mkdir -p /p/proj/artifacts && cat > /p/proj/artifacts/b41-test.html <<'EOF'\n<html>\nEOF"), ['b41-test.html']);
+  assert.deepStrictEqual(names("python3 - <<'EOF'\nopen('/p/proj/artifacts/step7-slides.html','w').write(h)\nEOF"), ['step7-slides.html']);
+  assert.deepStrictEqual(names('cp x.svg artifacts/pic.svg && ls artifacts/pic.svg'), ['pic.svg']); // relative, and once
+  assert.deepStrictEqual(names('echo hi > "/p/proj/artifacts/notes.md"'), ['notes.md']);
+  // elsewhere, nested, other types, longer names: no artifact
+  assert.deepStrictEqual(names('cat > /p/other/artifacts/a.html; cat > /p/proj/artifacts/sub/a.html; touch artifacts/a.txt artifacts/a.html.bak'), [null]); // only the other project's path is a candidate
 });
 
 test('artifacts: URLs map to a file, a version, an svg page or a library', () => {

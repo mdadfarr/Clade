@@ -11,6 +11,14 @@ export const MAX_VERSIONS = 50;
 export type ArtifactType = 'html' | 'svg' | 'md';
 export const typeOf = (name: string) => name.slice(name.lastIndexOf('.') + 1) as ArtifactType;
 
+/** Paths of the form …/artifacts/<name> named in a shell command (Claude often writes an artifact with
+ *  `cat > … <<EOF` or a script instead of its Write tool). Only candidates: artifactName still decides
+ *  which ones are inside the project's artifacts/ folder. */
+export function artifactPathsIn(command: string): string[] {
+  const found = command.match(/(?:[^\s'"`<>|;&()=]*\/)?artifacts\/[A-Za-z0-9_-]{1,60}\.(?:html|svg|md)(?![A-Za-z0-9_.-])/g) ?? [];
+  return [...new Set(found)];
+}
+
 /** The artifact a tool call wrote, if its path is a valid file directly inside <folder>/artifacts. */
 export function artifactName(filePath: string, folder: string): string | null {
   const full = path.resolve(folder, filePath);
